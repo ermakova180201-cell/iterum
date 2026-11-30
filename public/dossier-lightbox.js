@@ -163,6 +163,26 @@
       ui.stage.replaceChildren(canvas);
       ui.stage.scrollTop = 0;
       ui.stage.scrollLeft = 0;
+      // The player has actually viewed this page; only now index its text.
+      // Unopened PDF pages are never read for the helper.
+      try {
+        const data = await page.getTextContent();
+        if (token === renderingToken && ui.dialog.open && activeDocument === doc) {
+          document.dispatchEvent(new CustomEvent("iterum:assistant-evidence-opened", {
+            detail: {
+              caseId: typeof window.iterumSelectedCaseId === "function" ? window.iterumSelectedCaseId() : null,
+              kind: "attachment",
+              id: doc.assistantFileId || "pdf",
+              title: ui.title.textContent || "Вложение",
+              date: "",
+              page: pageNumber,
+              text: (data.items || []).map(item => item.str || "").join(" ").slice(0,12000)
+            }
+          }));
+        }
+      } catch (error) {
+        // Image display must continue even if a PDF has no selectable text.
+      }
     } catch (error) {
       if (token !== renderingToken || !ui.dialog.open) return;
       showMessage("Не удалось показать страницу. " + (error?.message || ""), true, doc.sourceUrl);
@@ -195,6 +215,14 @@
         if (token !== requestToken || !ui.dialog.open) return;
         ui.zoom.hidden = false;
         ui.stage.replaceChildren(img);
+        // Image contents are not inferred without OCR; only its title is known.
+        document.dispatchEvent(new CustomEvent("iterum:assistant-evidence-opened", {
+          detail: {
+            caseId: typeof window.iterumSelectedCaseId === "function" ? window.iterumSelectedCaseId() : null,
+            kind: "attachment", id: file.id,
+            title: ui.title.textContent || file.file_name || "Изображение"
+          }
+        }));
       };
       img.onerror = () => {
         if (token !== requestToken || !ui.dialog.open) return;
@@ -220,6 +248,7 @@
       }
       activeDocument = pdf;
       activeDocument.sourceUrl = url;
+      activeDocument.assistantFileId = file.id;
       ui.zoom.hidden = false;
       await renderPage();
     } catch (error) {

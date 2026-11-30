@@ -4,6 +4,9 @@
   "use strict";
   const evidence = {caseId:null,mail:new Set(),documents:new Set(),dossiers:new Set(),lastTitle:"",lastKind:""};
   const hints = {topic:null,level:0};
+  document.addEventListener("iterum:assistant-memory-erased", event => {
+    if(event.detail?.caseId === evidence.caseId) evidence.caseId=null;
+  });
   const normalize = s => String(s||"").toLocaleLowerCase("ru-RU").replace(/ё/g,"е").replace(/[!?.,;:()«»"']/g," ").replace(/\s+/g," ").trim();
   const names = {"mail-window":"Почта","news-window":"Новости","search-window":"Поиск данных","materials-window":"Материалы дела","help-window":"Помощь"};
   function sync(caseId) {

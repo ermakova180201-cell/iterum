@@ -1,5 +1,5 @@
 import { handleGhostJournal } from "./ghost-journal.js";
-import { handleAtlasPlayer,handleAtlasAdmin,ensureAtlasTables } from "./atlas-program.js";
+import { handleAtlasPlayer,handleAtlasAdmin,ensureAtlasTables,ATLAS_ADMIN_PREVIEW_SENDER } from "./atlas-program.js";
 import { ILYA_FINE_FILENAME, ILYA_FINE_BASE64 } from "./dossier-ilya-romanov-fine.js";
 const encoder = new TextEncoder();
 const ADMIN_EMAIL = "ermakova18.02.01@gmail.com";
@@ -203,7 +203,7 @@ async function handleApi(request, env) {
 
   if (url.pathname.startsWith("/api/player/atlas/")) {
     const user=await currentUser(request,env);
-    return handleAtlasPlayer(request,env,user);
+    return handleAtlasPlayer(request,env,user,Boolean(user&&user.email.toLowerCase()===ADMIN_EMAIL));
   }
 
   const materialFilesRoute = url.pathname.match(/^\/api\/player\/materials\/([a-f0-9]+)\/files$/);
@@ -462,8 +462,8 @@ async function handleApi(request, env) {
         "SELECT id, title, case_code, description, status FROM cases WHERE status = 'draft' ORDER BY created_at DESC"
       ).all();
       const draftMaterials = await env.DB.prepare(
-        "SELECT materials.id, materials.case_id, cases.title AS case_title, materials.material_type, materials.title, materials.summary, materials.content, materials.release_order, materials.created_at, materials.sender_name, materials.sender_address, materials.sent_at, materials.is_published, 1 AS is_preview, EXISTS(SELECT 1 FROM player_material_reads r WHERE r.user_id = ? AND r.material_id = materials.id) AS is_read FROM materials JOIN cases ON cases.id = materials.case_id WHERE cases.status = 'draft' OR materials.is_published = 0 ORDER BY cases.created_at DESC, materials.release_order, materials.created_at"
-      ).bind(user.id).all();
+        "SELECT materials.id, materials.case_id, cases.title AS case_title, materials.material_type, materials.title, materials.summary, materials.content, materials.release_order, materials.created_at, materials.sender_name, materials.sender_address, materials.sent_at, materials.is_published, 1 AS is_preview, CASE WHEN materials.material_type = 'email' AND materials.title = 'Доступ к архиву ATLAS' AND materials.sender_address = ? AND materials.is_published = 0 THEN 1 ELSE 0 END AS is_admin_test_letter, EXISTS(SELECT 1 FROM player_material_reads r WHERE r.user_id = ? AND r.material_id = materials.id) AS is_read FROM materials JOIN cases ON cases.id = materials.case_id WHERE cases.status = 'draft' OR materials.is_published = 0 ORDER BY cases.created_at DESC, materials.release_order, materials.created_at"
+      ).bind(ATLAS_ADMIN_PREVIEW_SENDER,user.id).all();
       cases = { results: [...(cases.results || []), ...(draftCases.results || [])] };
       materials = { results: [...(materials.results || []), ...(draftMaterials.results || [])] };
     }
@@ -817,8 +817,9 @@ async function handleApi(request, env) {
         }
         const targetCase = await env.DB.prepare("SELECT id FROM cases WHERE id = ?").bind(caseId).first();
         if (!targetCase) return json({ error: "Выбранное дело не найдено." }, 404);
-        const existing = await env.DB.prepare("SELECT id FROM materials WHERE id = ?").bind(materialId).first();
+        const existing = await env.DB.prepare("SELECT id,sender_address FROM materials WHERE id = ?").bind(materialId).first();
         if (!existing) return json({ error: "Материал не найден." }, 404);
+        if(existing.sender_address===ATLAS_ADMIN_PREVIEW_SENDER)return json({error:"Это письмо предназначено только для проверки. Создай отдельное сюжетное письмо."},409);
         if (deliveryMode === "triggered") {
           const prerequisite = await env.DB.prepare("SELECT id FROM materials WHERE id = ? AND case_id = ?").bind(triggerMaterialId, caseId).first();
           if (!prerequisite) return json({ error: "Выберите существующий материал из этого дела как условие открытия." }, 400);
@@ -881,8 +882,10 @@ async function handleApi(request, env) {
         let body;
         try { body = await request.json(); } catch { return json({ error: "Проверьте действие." }, 400); }
         if (typeof body.published !== "boolean") return json({ error: "Не указано состояние публикации." }, 400);
-        const existing = await env.DB.prepare("SELECT id FROM materials WHERE id = ?").bind(materialId).first();
+        const existing = await env.DB.prepare("SELECT id,sender_address FROM materials WHERE id = ?").bind(materialId).first();
         if (!existing) return json({ error: "Материал не найден." }, 404);
+        if(existing.sender_address===ATLAS_ADMIN_PREVIEW_SENDER && body.published)
+          return json({error:"Тестовое письмо нельзя публиковать игрокам. Создай отдельное сюжетное письмо с триггером."},409);
         await env.DB.prepare("UPDATE materials SET is_published = ? WHERE id = ?")
           .bind(body.published ? 1 : 0, materialId).run();
         if (body.published) {

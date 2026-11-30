@@ -12,6 +12,7 @@
   const adminFiles=document.getElementById("atlas-admin-files");
   const adminForm=document.getElementById("atlas-admin-form");
   let activeCase=null,requestVersion=0,adminLoaded=false;
+  const adminPreviewSentFor=new Set();
   const message=text=>{if(adminMessage)adminMessage.textContent=text;};
   const text=(tag,content,className="")=>{
     const el=document.createElement(tag);el.textContent=String(content||"");
@@ -31,7 +32,8 @@
   const jsonOptions=(method,payload)=>({
     method,headers:{"content-type":"application/json"},body:JSON.stringify(payload)
   });
-  const isInstallLetter=item=>item?.material_type==="email"&&item.title===INSTALL_TITLE&&!item.is_preview;
+  const isInstallLetter=item=>item?.material_type==="email"&&item.title===INSTALL_TITLE&&
+    (!item.is_preview||item.is_admin_test_letter===1);
   async function refresh(caseId){
     const version=++requestVersion;
     activeCase=caseId||null;
@@ -91,7 +93,25 @@
     if(caseId!==window.iterumSelectedCaseId?.())return;
     if(icon && !icon.hidden)icon.click();
   }
-  document.addEventListener("iterum:case-selected",event=>{void refresh(event.detail?.caseId||null);});
+  async function sendAdminTestLetter(caseId){
+    if(!caseId || document.getElementById("admin-panel")?.hidden!==false ||
+      adminPreviewSentFor.has(caseId))return;
+    adminPreviewSentFor.add(caseId);
+    try{
+      const data=await api("/api/admin/atlas/test-letter",jsonOptions("POST",{caseId}));
+      if(data.created && window.iterumSelectedCaseId?.()===caseId){
+        document.dispatchEvent(new CustomEvent("iterum:admin-atlas-test-letter",{detail:{caseId}}));
+      }
+    }catch(error){
+      adminPreviewSentFor.delete(caseId);
+      console.warn("ITERUM: не удалось подготовить тестовое письмо",String(error?.message||"").slice(0,100));
+    }
+  }
+  document.addEventListener("iterum:case-selected",event=>{
+    const caseId=event.detail?.caseId||null;
+    void refresh(caseId);
+    if(caseId)void sendAdminTestLetter(caseId);
+  });
   icon?.addEventListener("click",()=>{void open();});
 
   async function loadAdminCases(){

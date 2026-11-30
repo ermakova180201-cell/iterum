@@ -3,6 +3,14 @@
  * A published, delivered, READ anonymous email is the sole installation key.
  */
 export const ATLAS_INSTALL_LETTER="Доступ к архиву ATLAS";
+export const ATLAS_ADMIN_PREVIEW_SENDER="atlas-preview@iterum.invalid";
+const ATLAS_ADMIN_PREVIEW_CONTENT=[
+  "Есть сведения, которые не попали в официальный архив.",
+  "Я сохранил копию некоторых внутренних файлов ATLAS. Часть записей повреждена, поэтому не спешите связывать их между собой.",
+  "Для просмотра понадобится отдельная программа. Установите её по ссылке ниже — она появится на рабочем столе ITERUM.",
+  "Сначала изучите документы. К моему имени мы вернёмся позже.",
+  "Анонимный заказчик"
+].join("\n\n");
 const idPattern=/^[a-f0-9]{32}$/;
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{
   status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"private, no-store"}
@@ -22,7 +30,7 @@ export async function ensureAtlasTables(env){
     "is_published INTEGER NOT NULL DEFAULT 0 CHECK(is_published IN (0,1)),"+
     "created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))").run();
 }
-async function liveLetter(env,userId,caseId,letterId=""){
+async function liveLetter(env,userId,caseId,letterId="",isAdmin=false){
   const row=await env.DB.prepare(
     "SELECT m.id FROM materials m JOIN cases c ON c.id=m.case_id "+
     "JOIN player_material_reads r ON r.material_id=m.id AND r.user_id=? "+
@@ -33,13 +41,23 @@ async function liveLetter(env,userId,caseId,letterId=""){
     "AND u.unlocked_at<=strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))) "+
     "AND (?='' OR m.id=?) ORDER BY m.created_at DESC LIMIT 1"
   ).bind(userId,caseId,ATLAS_INSTALL_LETTER,userId,letterId,letterId).first();
-  return row||null;
+  if(row)return row;
+  if(!isAdmin)return null;
+  // A separate unpublished, server-marked test letter is visible ONLY to
+  // the administrator. It must never unlock the program for ordinary players.
+  return env.DB.prepare(
+    "SELECT m.id FROM materials m JOIN cases c ON c.id=m.case_id "+
+    "JOIN player_material_reads r ON r.material_id=m.id AND r.user_id=? "+
+    "WHERE m.case_id=? AND c.status IN ('active','draft') AND m.is_published=0 "+
+    "AND m.material_type='email' AND m.title=? AND m.sender_address=? "+
+    "AND m.delivery_mode='automatic' AND (?='' OR m.id=?) LIMIT 1"
+  ).bind(userId,caseId,ATLAS_INSTALL_LETTER,ATLAS_ADMIN_PREVIEW_SENDER,letterId,letterId).first();
 }
 async function installed(env,userId,caseId){
   return env.DB.prepare("SELECT letter_id FROM atlas_installs WHERE user_id=? AND case_id=?")
     .bind(userId,caseId).first();
 }
-export async function handleAtlasPlayer(request,env,user){
+export async function handleAtlasPlayer(request,env,user,isAdmin=false){
   if(!user)return reply({error:"Требуется вход в аккаунт."},401);
   const url=new URL(request.url);
   if(!["GET","POST"].includes(request.method))return reply({error:"Метод недоступен."},405);
@@ -56,16 +74,20 @@ export async function handleAtlasPlayer(request,env,user){
   const caseId=request.method==="GET"?url.searchParams.get("caseId"):body.caseId;
   if(!idPattern.test(String(caseId||"")))return reply({error:"Неверное дело."},400);
   const state=await env.DB.prepare("SELECT status FROM cases WHERE id=?").bind(caseId).first();
-  if(!state||state.status!=="active")return reply({error:"Дело недоступно."},403);
+  if(!state||(state.status!=="active"&&!(isAdmin&&state.status==="draft")))return reply({error:"Дело недоступно."},403);
   await ensureAtlasTables(env);
-  const letter=await liveLetter(env,user.id,caseId);
   const install=await installed(env,user.id,caseId);
-  const canOpen=Boolean(letter&&install&&install.letter_id===letter.id);
+  const eligibleLetter=await liveLetter(env,user.id,caseId,"",isAdmin);
+  // Respect the exact letter used for this installation even if another
+  // letter with the same title is published later.
+  const installationLetter=install
+    ? await liveLetter(env,user.id,caseId,install.letter_id,isAdmin) : null;
+  const canOpen=Boolean(install&&installationLetter&&install.letter_id===installationLetter.id);
   if(request.method==="GET"&&url.pathname==="/api/player/atlas/status")
-    return reply({eligible:!!letter,installed:canOpen});
+    return reply({eligible:!!eligibleLetter,installed:canOpen});
   if(request.method==="POST"&&url.pathname==="/api/player/atlas/install"){
     const letterId=String(body.letterId||"");
-    if(!idPattern.test(letterId)||!await liveLetter(env,user.id,caseId,letterId))
+    if(!idPattern.test(letterId)||!await liveLetter(env,user.id,caseId,letterId,isAdmin))
       return reply({error:"Сначала открой письмо с доступом от анонимного заказчика."},403);
     await env.DB.prepare("INSERT INTO atlas_installs(user_id,case_id,letter_id) VALUES(?,?,?) "+
       "ON CONFLICT(user_id,case_id) DO UPDATE SET letter_id=excluded.letter_id")
@@ -93,6 +115,38 @@ export async function handleAtlasAdmin(request,env,user,adminEmail,randomToken){
       return reply({error:"Ожидается JSON."},415);
   }
   await ensureAtlasTables(env);
+  if(request.method==="POST"&&url.pathname==="/api/admin/atlas/test-letter"){
+    let data;
+    try{data=await request.json();}catch{return reply({error:"Некорректный запрос."},400);}
+    const caseId=String(data?.caseId||"");
+    if(!idPattern.test(caseId))return reply({error:"Неверное дело."},400);
+    const existsCase=await env.DB.prepare("SELECT id FROM cases WHERE id=? AND status IN ('active','draft')")
+      .bind(caseId).first();
+    if(!existsCase)return reply({error:"Дело недоступно."},404);
+    const found=await env.DB.prepare(
+      "SELECT id FROM materials WHERE case_id=? AND material_type='email' "+
+      "AND title=? AND sender_address=? AND is_published=0 LIMIT 1"
+    ).bind(caseId,ATLAS_INSTALL_LETTER,ATLAS_ADMIN_PREVIEW_SENDER).first();
+    if(found)return reply({ok:true,id:found.id,created:false});
+    const id=randomToken(16);
+    const sentAt=new Date().toISOString();
+    await env.DB.prepare(
+      "INSERT INTO materials (id,case_id,material_type,title,summary,content,release_order,"+
+      "is_published,delivery_mode,trigger_material_id,delivery_delay_seconds,is_searchable,"+
+      "sender_name,sender_address,sent_at) "+
+      "SELECT ?,?,'email',?,?,?,80,0,'automatic',NULL,NULL,0,?,?,? "+
+      "WHERE NOT EXISTS(SELECT 1 FROM materials WHERE case_id=? AND material_type='email' "+
+      "AND title=? AND sender_address=? AND is_published=0)"
+    ).bind(id,caseId,ATLAS_INSTALL_LETTER,
+      "Тест для администратора. Не публикуется для игроков.",
+      ATLAS_ADMIN_PREVIEW_CONTENT,"Анонимный заказчик",ATLAS_ADMIN_PREVIEW_SENDER,sentAt,
+      caseId,ATLAS_INSTALL_LETTER,ATLAS_ADMIN_PREVIEW_SENDER).run();
+    const actual=await env.DB.prepare(
+      "SELECT id FROM materials WHERE case_id=? AND material_type='email' "+
+      "AND title=? AND sender_address=? AND is_published=0 LIMIT 1"
+    ).bind(caseId,ATLAS_INSTALL_LETTER,ATLAS_ADMIN_PREVIEW_SENDER).first();
+    return reply({ok:true,id:actual?.id||id,created:true});
+  }
   if(request.method==="GET"&&url.pathname==="/api/admin/atlas/files"){
     const caseId=url.searchParams.get("caseId");
     if(!idPattern.test(String(caseId||"")))return reply({error:"Неверное дело."},400);

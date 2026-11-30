@@ -1051,7 +1051,8 @@
 
     function isVisibleMail(item) {
       return item.material_type === "email" &&
-        (!item.is_preview || (isAdminSession && (item.is_published === 1 || item.is_published === true)));
+        (!item.is_preview || (isAdminSession && (
+          item.is_published === 1 || item.is_published === true || item.is_admin_test_letter === 1)));
     }
 
     function updateMailBadge() {
@@ -1152,6 +1153,11 @@
         mailPollInFlight = false;
       }
     }
+
+    document.addEventListener("iterum:admin-atlas-test-letter",event=>{
+      if(!isAdminSession || event.detail?.caseId!==currentCaseId)return;
+      void refreshMailNotifications();
+    });
 
     function startMailPolling() {
       if (mailPollingTimer) return;

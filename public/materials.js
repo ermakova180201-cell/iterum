@@ -220,6 +220,15 @@
     if (!current) return;
     lastLauncher = sourceButton;
     displayDetail(current);
+    // Only report an actually opened, accessible file; never send its contents.
+    document.dispatchEvent(new CustomEvent("iterum:assistant-evidence-opened", {
+      detail: {
+        caseId: typeof window.iterumSelectedCaseId === "function" ? window.iterumSelectedCaseId() : null,
+        kind: current.material_type === "dossier" ? "dossier" : "document",
+        id: current.id,
+        title: current.title || "Материал дела"
+      }
+    }));
     document.getElementById("material-detail-close")?.focus();
   }
 

@@ -100,7 +100,7 @@
       if(note.length<6)return "Расскажи версию немного подробнее, чтобы было что сохранить.";
       try{
         const data=await request("POST","/api/player/ghost-journal",{caseId:ctx.caseId,kind:"theory",note});
-        if(ctx.caseId!==caseId)return "Дело изменилось; версию сохранено только в прежнем деле.";
+        if(ctx.caseId!==caseId)return "Дело изменилось; версия осталась в прежнем деле.";
         store({kind:"theory",evidence_id:data.id,title:data.title,note:data.note});
         return "Записал твою версию: «"+data.note+"». Это пока гипотеза, не доказанный факт. Захочешь — проверим её по уликам.";
       }catch(error){return "Не удалось сохранить версию: "+error.message;}

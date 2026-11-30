@@ -1648,6 +1648,12 @@
       lastAppAt:0,
       hintsGiven:0
     };
+    document.addEventListener("iterum:assistant-memory-erased", event => {
+      if(event.detail?.caseId !== currentCaseId)return;
+      try{localStorage.removeItem(assistantMemoryKey());}catch{}
+      loadAssistantMemory();
+      setAssistantMood("calm","Чистый лист. Только что мы изучаем?");
+    });
     function assistantMemoryKey() {
       // Private per-account and per-case UI visit counts. Full clue history is
       // stored separately in the authenticated server journal.

@@ -1,3 +1,4 @@
+import { ILYA_FINE_FILENAME, ILYA_FINE_BASE64 } from "./dossier-ilya-romanov-fine.js";
 const encoder = new TextEncoder();
 const ADMIN_EMAIL = "ermakova18.02.01@gmail.com";
 
@@ -91,6 +92,42 @@ async function ensureDossierFilesTable(env) {
   })().finally(() => { dossierFilesPromise = null; });
   return dossierFilesPromise;
 }
+// Attach the approved speed-camera ruling to Ilya Romanov's saved dossier.
+ // One-time D1 marker prevents re-creating the attachment if the author later deletes it.
+const ILYA_FINE_EVIDENCE_KEY = "ilya-romanov-speed-2025-02-12";
+async function ensureIlyaFineInDossier(env, dossierId) {
+  const profile = await env.DB.prepare("SELECT full_name FROM person_dossiers WHERE id = ?").bind(dossierId).first();
+  if (!profile) return;
+  const normalized = normalizePersonName(profile.full_name);
+  if (!/^(романов илья( михайлович)?|илья (михайлович )?романов)$/.test(normalized)) return;
+  await ensureDossierFilesTable(env);
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS dossier_evidence_seed_markers (" +
+    "dossier_id TEXT NOT NULL REFERENCES person_dossiers(id) ON DELETE CASCADE, " +
+    "evidence_key TEXT NOT NULL, PRIMARY KEY (dossier_id, evidence_key))"
+  ).run();
+  const wasAdded = await env.DB.prepare(
+    "SELECT 1 FROM dossier_evidence_seed_markers WHERE dossier_id = ? AND evidence_key = ?"
+  ).bind(dossierId, ILYA_FINE_EVIDENCE_KEY).first();
+  if (wasAdded) return;
+  const prior = await env.DB.prepare(
+    "SELECT id FROM dossier_files WHERE dossier_id = ? AND file_name LIKE ?"
+  ).bind(dossierId, "%28525021700000000471%").first();
+  if (!prior) {
+    const raw = atob(ILYA_FINE_BASE64);
+    const fileBytes = Uint8Array.from(raw, char => char.charCodeAt(0));
+    const fileId = (await sha256(dossierId + ":" + ILYA_FINE_EVIDENCE_KEY)).slice(0, 32);
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO dossier_files " +
+      "(id, dossier_id, file_name, content_type, file_size, file_data, is_published) " +
+      "VALUES (?, ?, ?, 'application/pdf', ?, ?, 1)"
+    ).bind(fileId, dossierId, ILYA_FINE_FILENAME, fileBytes.byteLength, fileBytes).run();
+  }
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO dossier_evidence_seed_markers (dossier_id, evidence_key) VALUES (?, ?)"
+  ).bind(dossierId, ILYA_FINE_EVIDENCE_KEY).run();
+}
+
 async function dossierFileAccess(env, user, dossierId) {
   const dossier = await env.DB.prepare(
     "SELECT d.id, d.case_id, d.is_published, c.status AS case_status " +
@@ -266,6 +303,7 @@ async function handleApi(request, env) {
     await ensureDossierFilesTable(env);
     const access = await dossierFileAccess(env, user, dossierFilesListRoute[1]);
     if (access.error) return json({ error: access.error }, access.status);
+    await ensureIlyaFineInDossier(env, dossierFilesListRoute[1]);
     const sql = "SELECT id, file_name, content_type, file_size, created_at FROM dossier_files WHERE dossier_id = ? " +
       (access.isAdmin ? "" : "AND is_published = 1 ") + "ORDER BY created_at, id";
     const rows = await env.DB.prepare(sql).bind(dossierFilesListRoute[1]).all();
@@ -514,6 +552,7 @@ async function handleApi(request, env) {
       if (!exists) return json({ error: "Сначала сохраните досье." }, 404);
       await ensureDossierFilesTable(env);
       if (request.method === "GET") {
+        await ensureIlyaFineInDossier(env, dossierId);
         const records = await env.DB.prepare(
           "SELECT id, file_name, content_type, file_size, is_published, created_at FROM dossier_files " +
           "WHERE dossier_id = ? ORDER BY created_at, id"

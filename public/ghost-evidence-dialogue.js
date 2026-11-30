@@ -77,6 +77,8 @@
     resetCase(current);
     const id=String(detail.id);
     const old=records.get(id);
+    // Restored history may contain only titles; never overwrite a live source.
+    if(detail.restored===true && old?.text)return;
     const kind=["mail","document","dossier","news","attachment"].includes(detail.kind)?detail.kind:"document";
     const title=clean(detail.title||old?.title||"Материал",160);
     let text=clean(detail.text||"");
@@ -100,6 +102,18 @@
     focusId=id;
   }
   document.addEventListener("iterum:assistant-evidence-opened", event => add(event.detail));
+  document.addEventListener("iterum:assistant-memory-loaded", event => {
+    const {caseId,entries=[]}=event.detail||{};
+    resetCase(caseId||null);
+    if(!caseId || caseId!==window.iterumSelectedCaseId?.())return;
+    // Restore only server-validated titles. Source text requires reopening
+    // the corresponding file; this event never triggers an extra save.
+    for(const entry of [...entries].reverse()) {
+      if(entry.kind==="theory")continue;
+      add({caseId,kind:entry.kind,id:entry.evidence_id,
+        title:entry.title,restored:true});
+    }
+  });
 
   function caption(r) { return "«"+r.title+"»"; }
   function passages(record) {
@@ -281,5 +295,12 @@
     });
   }
   setupNewsDiscussButtons();
-  window.iterumGhostEvidenceDialogue={respond,debug:()=>({caseId:activeCase,ids:[...records.keys()],focusId,amount:records.size})};
+  window.iterumGhostEvidenceDialogue={
+    respond,
+    opened:()=>[...records.values()].filter(r=>!!r.text).map(r=>({
+      id:r.id,kind:r.kind,title:r.title,text:r.text,meta:r.meta,date:r.date
+    })),
+    clear:()=>resetCase(null),
+    debug:()=>({caseId:activeCase,ids:[...records.keys()],focusId,amount:records.size})
+  };
 })();

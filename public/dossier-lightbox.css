@@ -1,0 +1,82 @@
+/* Dossier attachments: full-screen, image-like document preview. */
+.iterum-dossier-lightbox {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(940px, 96vw);
+  height: min(960px, 96dvh);
+  max-width: 96vw;
+  max-height: 96dvh;
+  border: 1px solid #6d849e;
+  border-radius: 12px;
+  overflow: hidden;
+  color: #e8f0f8;
+  background: #101923;
+  box-shadow: 0 25px 90px rgba(0,0,0,.7);
+}
+.iterum-dossier-lightbox::backdrop {background: rgba(3,8,15,.83);backdrop-filter: blur(5px);}
+.iterum-dossier-lightbox[open] {display: flex; flex-direction: column;}
+.iterum-dossier-lightbox-bar {
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  flex:0 0 auto;padding:13px 20px;border-bottom:1px solid #39526d;
+  background:linear-gradient(90deg,#182637,#1c3041);
+}
+.iterum-dossier-lightbox-heading {min-width:0;display:grid;gap:3px;}
+.iterum-dossier-lightbox-title {font:700 15px/1.3 "Manrope",Arial,sans-serif;overflow-wrap:anywhere;}
+.iterum-dossier-lightbox-subtitle {font:600 10px/1.3 Arial,sans-serif;letter-spacing:.13em;color:#99bcd6;}
+.iterum-dossier-lightbox-tools {display:flex;align-items:center;gap:9px;flex-shrink:0;}
+.iterum-dossier-lightbox-tool,.iterum-dossier-lightbox-close,.iterum-dossier-lightbox-nav {
+  cursor:pointer; border:1px solid #557594;border-radius:6px;
+  color:#e4f2ff;background:#213a50;min-height:37px;
+  padding:7px 12px;font:600 12px/1.2 "Manrope",Arial,sans-serif;
+}
+.iterum-dossier-lightbox-close {width:39px;font-size:26px;line-height:1;padding:2px 6px;}
+.iterum-dossier-lightbox-tool:hover,.iterum-dossier-lightbox-close:hover,.iterum-dossier-lightbox-nav:not(:disabled):hover {background:#315878;}
+.iterum-dossier-lightbox-tool:focus-visible,.iterum-dossier-lightbox-close:focus-visible,.iterum-dossier-lightbox-nav:focus-visible {outline:3px solid #9bddff;outline-offset:2px;}
+.iterum-dossier-lightbox-stage {
+  min-height:0;min-width:0;flex:1;
+  display:flex;align-items:flex-start;justify-content:center;
+  padding:16px;overflow:auto;background:#202733;
+}
+.iterum-dossier-lightbox-page {
+  display:block;margin:auto;
+  width:auto;height:auto;max-width:100%;
+  max-height:calc(96dvh - 154px);
+  object-fit:contain;background:white;box-shadow:0 2px 26px rgba(0,0,0,.4);
+}
+.iterum-dossier-lightbox.is-zoomed .iterum-dossier-lightbox-stage {justify-content:flex-start;align-items:flex-start;}
+.iterum-dossier-lightbox.is-zoomed .iterum-dossier-lightbox-page {
+  flex-shrink:0;max-width:none;max-height:none;width:min(1440px,180vw);height:auto;margin:0 auto;
+}
+.iterum-dossier-lightbox-navigation {
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  flex:0 0 auto;border-top:1px solid #39526d;padding:12px 20px;background:#152334;
+}
+.iterum-dossier-lightbox-navigation[hidden] {display:none;}
+.iterum-dossier-lightbox-nav:disabled {opacity:.35;cursor:not-allowed;}
+.iterum-dossier-lightbox-count {font:600 12px/1.4 "Manrope",Arial,sans-serif;color:#c5d8e6;white-space:nowrap;}
+.iterum-dossier-lightbox-loading,.iterum-dossier-lightbox-error {
+  margin:auto;max-width:550px;text-align:center;padding:30px 12px;
+  color:#c0d7e9;font:500 14px/1.6 "Manrope",Arial,sans-serif;
+}
+.iterum-dossier-lightbox-error {color:#ffd2c9;}
+.iterum-dossier-lightbox-fallback {margin:auto 10px;color:#a7d6fc;text-decoration:underline;}
+.iterum-dossier-reference .iterum-dossier-file-summary.iterum-dossier-file-button {
+  appearance:none;border:0;text-align:left;background:transparent;color:inherit;
+  font:inherit;border-radius:9px;
+}
+.iterum-dossier-reference .iterum-dossier-file-summary.iterum-dossier-file-button:hover {background:#243a4e;}
+.iterum-dossier-reference .iterum-dossier-file-summary.iterum-dossier-file-button:focus-visible {outline:2px solid #82c5f2;outline-offset:1px;}
+@media (max-width:640px) {
+  .iterum-dossier-lightbox {width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;}
+  .iterum-dossier-lightbox-bar {padding:10px 12px;gap:9px;}
+  .iterum-dossier-lightbox-title {font-size:12px;}
+  .iterum-dossier-lightbox-tool {padding:6px 8px;font-size:11px;}
+  .iterum-dossier-lightbox-stage {padding:9px;}
+  .iterum-dossier-lightbox-page {max-height:calc(100dvh - 132px);}
+  .iterum-dossier-lightbox-navigation {padding:9px 11px;}
+  .iterum-dossier-lightbox-nav {padding:8px;font-size:11px;}
+  .iterum-dossier-lightbox.is-zoomed .iterum-dossier-lightbox-page {width:160vw;}
+}
+@media (prefers-reduced-motion:reduce) {.iterum-dossier-lightbox::backdrop{backdrop-filter:none;}}

@@ -40,13 +40,30 @@
     sync(ctx.caseId);
     if (!ctx.caseId) return "Дело ещё не выбрано.";
     const visited=Object.entries(ctx.openedApps||{}).filter(([,n])=>Number(n)>0).map(([k])=>names[k]).filter(Boolean);
-    const tally="В этой сессии открыто: "+evidence.mail.size+" "+singular(evidence.mail.size,"письмо","письма","писем")+", "+
+    const memory=window.iterumGhostMemory?.snapshot(ctx.caseId);
+    const archived=memory?.loaded ? memory.entries.filter(x=>x.kind!=="theory") : [];
+    const current=[
+      ...[...evidence.mail].map(id=>({kind:"mail",evidence_id:id})),
+      ...[...evidence.documents].map(id=>({kind:"document",evidence_id:id})),
+      ...[...evidence.dossiers].map(id=>({kind:"dossier",evidence_id:id}))
+    ];
+    const merged=new Map([...archived,...current].map(x=>[x.kind+":"+x.evidence_id,x]));
+    const all=[...merged.values()];
+    const count=kind=>all.filter(x=>x.kind===kind).length;
+    const tally=memory?.loaded ?
+      "За все посещения сохранено: "+count("mail")+" "+singular(count("mail"),"письмо","письма","писем")+", "+
+      (count("document")+count("attachment"))+" "+singular(count("document")+count("attachment"),"документ","документа","документов")+" и "+
+      count("dossier")+" досье." :
+      "В этой сессии открыто: "+evidence.mail.size+" "+singular(evidence.mail.size,"письмо","письма","писем")+", "+
       evidence.documents.size+" "+singular(evidence.documents.size,"документ","документа","документов")+" и "+
-      evidence.dossiers.size+" "+singular(evidence.dossiers.size,"досье","досье","досье")+".";
+      evidence.dossiers.size+" досье. Журнал прошлых посещений пока не загружен.";
+    const recent=evidence.lastTitle || archived[0]?.title || "";
+    const theories=memory?.theories?.length||0;
     return (visited.length?"Ты посещал разделы: "+visited.join(", ")+". ":"Основные разделы ещё не открывались. ")+
       tally+" Непрочитанных доступных писем: "+(ctx.unread||0)+". "+
-      (evidence.lastTitle?"Последний открытый материал — «"+evidence.lastTitle+"». ":"")+
-      "Я считаю открытия, а не утверждаю, что ты прочитал всё до конца.";
+      (recent?"Последний отмеченный материал — «"+recent+"». ":"")+
+      (theories?"В блокноте сохранено "+theories+" "+singular(theories,"версия","версии","версий")+". ":"")+
+      "Открытие материала не означает, что он прочитан полностью.";
   }
   function topicFor(q,app) {
     if (/почт|письм|отправител/.test(q))return "mail";
@@ -117,6 +134,8 @@
       return hint(ctx,q);
     // Ground answers in text that the player personally opened. The separate
     // dialogue layer cannot access archive materials or hidden case documents.
+    const contradictions = window.iterumGhostContradictions?.analyse(raw,ctx);
+    if(contradictions) return contradictions;
     const evidenceAnswer = window.iterumGhostEvidenceDialogue?.respond(raw,ctx);
     if(evidenceAnswer) return evidenceAnswer;
     if(/что дальше|с чего начать|следующий шаг|куда идти|куда смотреть|как продолжить|что делать/.test(q))

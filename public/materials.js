@@ -221,14 +221,32 @@
     lastLauncher = sourceButton;
     displayDetail(current);
     // Only report an actually opened, accessible file; never send its contents.
-    document.dispatchEvent(new CustomEvent("iterum:assistant-evidence-opened", {
-      detail: {
-        caseId: typeof window.iterumSelectedCaseId === "function" ? window.iterumSelectedCaseId() : null,
-        kind: current.material_type === "dossier" ? "dossier" : "document",
-        id: current.id,
-        title: current.title || "Материал дела"
-      }
-    }));
+    if (!current.is_preview) {
+      const isDossier=current.material_type === "dossier";
+      // The exact record shown by the reader is the only evidence sent.
+      const dossierFacts=[
+        current.biography,
+        current.life_status && "Статус: " + current.life_status,
+        current.birth_date && "Дата рождения: " + current.birth_date,
+        current.residence && "Место проживания: " + current.residence,
+        current.occupation && "Должность: " + current.occupation,
+        current.workplace && "Место работы: " + current.workplace,
+        current.marital_status && "Семейное положение: " + current.marital_status,
+        current.spouse && "Супруг или супруга: " + current.spouse,
+        current.children && "Дети: " + current.children
+      ].filter(Boolean).join(". ");
+      document.dispatchEvent(new CustomEvent("iterum:assistant-evidence-opened", {
+        detail: {
+          caseId: typeof window.iterumSelectedCaseId === "function" ? window.iterumSelectedCaseId() : null,
+          kind: isDossier ? "dossier" : "document",
+          id: current.id,
+          title: current.title || "Материал дела",
+          text: isDossier ? dossierFacts : current.content || current.summary || "",
+          meta: isDossier ? current.summary || "" : current.summary || "",
+          date: isDossier ? "" : current.created_at || ""
+        }
+      }));
+    }
     document.getElementById("material-detail-close")?.focus();
   }
 

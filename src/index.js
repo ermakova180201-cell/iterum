@@ -1,4 +1,5 @@
 import { handleGhostJournal } from "./ghost-journal.js";
+import { handleGhostCloudChat } from "./ghost-cloud-ai.mjs";
 import { ILYA_FINE_FILENAME, ILYA_FINE_BASE64 } from "./dossier-ilya-romanov-fine.js";
 const encoder = new TextEncoder();
 const ADMIN_EMAIL = "ermakova18.02.01@gmail.com";
@@ -198,6 +199,11 @@ async function handleApi(request, env) {
     return handleGhostJournal(request,env,user,{
       json,adminEmail:ADMIN_EMAIL,ensureDossierDiscoveryTable,ensureDossierFilesTable
     });
+  }
+
+  if (url.pathname === "/api/player/ghost-chat" && request.method === "POST") {
+    const user=await currentUser(request,env);
+    return handleGhostCloudChat(request,env,user);
   }
 
   const materialFilesRoute = url.pathname.match(/^\/api\/player\/materials\/([a-f0-9]+)\/files$/);

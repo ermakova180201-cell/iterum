@@ -1,3 +1,4 @@
+import { handleGhostJournal } from "./ghost-journal.js";
 import { ILYA_FINE_FILENAME, ILYA_FINE_BASE64 } from "./dossier-ilya-romanov-fine.js";
 const encoder = new TextEncoder();
 const ADMIN_EMAIL = "ermakova18.02.01@gmail.com";
@@ -190,6 +191,14 @@ async function handleApi(request, env) {
     });
   }
 
+
+  if (url.pathname === "/api/player/ghost-journal" &&
+      ["GET","POST","DELETE"].includes(request.method)) {
+    const user=await currentUser(request,env);
+    return handleGhostJournal(request,env,user,{
+      json,adminEmail:ADMIN_EMAIL,ensureDossierDiscoveryTable,ensureDossierFilesTable
+    });
+  }
 
   const materialFilesRoute = url.pathname.match(/^\/api\/player\/materials\/([a-f0-9]+)\/files$/);
   if (request.method === "GET" && materialFilesRoute) {

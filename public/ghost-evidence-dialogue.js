@@ -105,8 +105,19 @@
   function passages(record) {
     const text=record.text||record.meta||"";
     if(!text)return [];
-    return text.split(/(?<=[.!?;])\s+|\s*(?=Дата\s+(?:составления|нарушения|выдачи|приема|рождения|обращения)\s*:)/u)
-      .map(s=>s.trim()).filter(s=>s.length>=18 && s.length<=1250).slice(0,150);
+    const result=[];
+    for(const piece of text.split(/(?<=[.!?;])\s+|\s*(?=Дата\s+(?:составления|нарушения|выдачи|приема|рождения|обращения)\s*:)/u)){
+      const part=piece.trim();
+      if(part.length<18)continue;
+      if(part.length<=1250){result.push(part);continue;}
+      // Some scanned or tabular PDFs contain no sentence punctuation;
+      // index bounded text fragments rather than silently dropping the page.
+      for(let pos=0;pos<part.length && result.length<150;pos+=300) {
+        const chunk=part.slice(pos,pos+330).trim();
+        if(chunk.length>=18)result.push(chunk);
+      }
+    }
+    return result.slice(0,150);
   }
   function pick(record, words, fallback = true) {
     const pieces=passages(record);

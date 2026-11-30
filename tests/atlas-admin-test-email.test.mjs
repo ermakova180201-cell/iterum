@@ -52,6 +52,7 @@ function boot(){
         };
       }
     };
+    return attrs;
   }}};
   const request=(path,body=null)=>{
     const method=body?"POST":"GET";

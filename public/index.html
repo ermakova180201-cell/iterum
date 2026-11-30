@@ -806,6 +806,7 @@
   <script src="/dossier-attachments.js?v=modal-2"></script>
   <script src="/materials.js?v=ghost-2"></script>
   <script src="/search.js?v=ghost-2"></script>
+  <script src="/ghost-persistent-memory.js?v=1"></script>
   <script src="/ghost-evidence-dialogue.js?v=3"></script>
   <script src="/ghost-intelligence.js?v=2"></script>
   <script>
@@ -931,6 +932,9 @@
         } else {
           authPanel.hidden = false;
           workspace.hidden = true;
+          currentCaseId = null;
+          window.iterumGhostMemory?.clearSession();
+          window.iterumGhostEvidenceDialogue?.clear?.();
           stopMailPolling();
           knownMailIds.clear();
           mailBaselineReady = false;
@@ -1153,7 +1157,9 @@
         desktopShell.querySelectorAll(".desktop-window").forEach(win => { win.hidden = true; });
         desktopShell.querySelectorAll("[data-open-window]").forEach(button => button.classList.remove("is-selected"));
       }
+      const changedAssistantCase=currentCaseId!==caseId;
       currentCaseId = caseId;
+      if (changedAssistantCase) void window.iterumGhostMemory?.load(caseId);
       try { localStorage.setItem("iterum:last-case:" + memberEmail.textContent, caseId); } catch {}
       availableCases.hidden = true;
       playerArchive.hidden = false;
@@ -1638,7 +1644,12 @@
       hintsGiven:0
     };
     function assistantMemoryKey() {
-      return "iterum-assistant-memory-" + String(currentCaseId || "preview");
+      // Private per-account and per-case UI visit counts. Full clue history is
+      // stored separately in the authenticated server journal.
+      const login=String(memberEmail?.textContent||"anonymous").toLowerCase();
+      let hash=2166136261;
+      for(let i=0;i<login.length;i++)hash=Math.imul(hash^login.charCodeAt(i),16777619)>>>0;
+      return "iterum-assistant-memory-v2-"+hash.toString(36)+":"+String(currentCaseId||"preview");
     }
     function saveAssistantMemory() {
       try {
@@ -2048,7 +2059,7 @@
       }
       return "Хм, я не уверен, что правильно понял вопрос. Могу помочь с текущим разделом" + (app && assistantAppNames[app] ? " («" + assistantAppNames[app] + "»)" : "") + ", напомнить прогресс или предложить подсказку без спойлеров. Что из этого нужно?";
     }
-    document.getElementById("assistant-chat-compose").addEventListener("submit", event => {
+    document.getElementById("assistant-chat-compose").addEventListener("submit", async event => {
       event.preventDefault();
       const message = assistantChatInput.value.trim();
       if (!message) return;
@@ -2061,10 +2072,12 @@
           item.case_id === currentCaseId && isVisibleMail(item) && !item.is_read
         ).length : 0
       };
-      const answer = brain?.answer(message, snapshot) || answerAssistantQuestion(message);
+      assistantChatInput.value = "";
+      const memoryAnswer = await window.iterumGhostMemory?.answer(message,snapshot);
+      if (snapshot.caseId !== currentCaseId) return;
+      const answer = memoryAnswer || brain?.answer(message, snapshot) || answerAssistantQuestion(message);
       const mood = /спасибо|привет|пока/.test(message.toLowerCase()) ? "happy" : /подсказ|что дальше|верси|провер|дум|сложно|трудно|устал|запутал/.test(message.toLowerCase()) ? "thinking" : /винов|страшно|ошибк|не работает/.test(message.toLowerCase()) ? "surprised" : /интерес|кто ты|что умеешь/.test(message.toLowerCase()) ? "curious" : "calm";
       assistantSay(answer, mood, message);
-      assistantChatInput.value = "";
     });
     document.addEventListener("click", event => {
       const app = event.target.closest("[data-open-window]");

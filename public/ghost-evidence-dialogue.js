@@ -209,7 +209,19 @@
       if(pair.length!==2) return "Для сравнения нужны два открытых источника. Сейчас у меня есть "+records.size+". Открой ещё один или назови два документа, которые хочешь сопоставить.";
       return compare(pair[0],pair[1],q);
     }
-    let record=explicit || (followup?records.get(focusId):null) || best[0] || records.get(latestId);
+    // Prefer a source matching named people or facts in the new question,
+    // instead of blindly using the previous conversation's document.
+    if (/другом документе|втором документе|первом документе/.test(q) && previousIds.length === 2) {
+      const first=records.get(previousIds[0]);
+      const second=records.get(previousIds[1]);
+      if(first && second) {
+        const chosen=/первом/.test(q) ? first : /втором/.test(q) ? second :
+          focusId === first.id ? second : first;
+        focusId=chosen.id;
+        return interpret(chosen,q);
+      }
+    }
+    let record=explicit || best[0] || (followup?records.get(focusId):null) || records.get(latestId);
     if(!record)return "Не вижу этого материала среди уже открытых. Можешь открыть документ и затем задать вопрос по нему.";
     // If asked about a named subject absent from any opened document, don't
     // attach an unrelated source and pretend it answers the question.
@@ -219,5 +231,39 @@
     if(/виноват|доказ|причин|можно ли довер|правда ли|это точно/.test(q)) return confirmEvidence(record,q);
     return interpret(record,q);
   }
+  // Static public news is visible on the workstation. Record the article
+  // only when the player explicitly chooses to discuss it.
+  function setupNewsDiscussButtons() {
+    document.querySelectorAll(".iterum-news-story").forEach((story,index) => {
+      if (story.querySelector(".iterum-news-discuss")) return;
+      const title=story.querySelector(".iterum-news-story-head h3")?.textContent?.trim() || "Публикация";
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="iterum-news-discuss";
+      button.textContent="Обсудить публикацию с привидением";
+      button.addEventListener("click", () => {
+        const caseId=typeof window.iterumSelectedCaseId==="function"?window.iterumSelectedCaseId():null;
+        if(!caseId)return;
+        const visibleText=[
+          story.querySelector(".iterum-news-lead")?.innerText || "",
+          story.querySelector(".iterum-news-article-body")?.innerText || ""
+        ].filter(Boolean).join(" ");
+        const meta=story.querySelector(".iterum-news-meta")?.innerText || "";
+        document.dispatchEvent(new CustomEvent("iterum:assistant-evidence-opened", {
+          detail: {caseId,kind:"news",id:"news:"+index,title,text:visibleText,meta}
+        }));
+        const ghost=document.querySelector(".iterum-ghost-helper");
+        const chat=document.getElementById("iterum-assistant-chat");
+        if(ghost && chat?.hidden) ghost.click();
+        const field=document.getElementById("assistant-chat-input");
+        if(field) {
+          field.value="Что говорится в статье о выставке?";
+          field.focus();
+        }
+      });
+      story.append(button);
+    });
+  }
+  setupNewsDiscussButtons();
   window.iterumGhostEvidenceDialogue={respond,debug:()=>({caseId:activeCase,ids:[...records.keys()],focusId,amount:records.size})};
 })();

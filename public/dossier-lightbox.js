@@ -135,13 +135,7 @@
     const ui = makeViewer();
     const text = create("p", isError ? "iterum-dossier-lightbox-error" : "iterum-dossier-lightbox-loading", message);
     ui.stage.replaceChildren(text);
-    if (isError && source) {
-      const fallback = create("a", "iterum-dossier-lightbox-fallback", "Открыть исходный файл");
-      fallback.href = source;
-      fallback.target = "_blank";
-      fallback.rel = "noopener";
-      ui.stage.append(fallback);
-    }
+    // Предпросмотр остаётся внутри сайта даже при ошибке загрузки; новую вкладку не открываем.
   }
 
   async function renderPage() {

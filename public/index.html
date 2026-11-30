@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="/ghost-cloak-motion.css?v=1">
 <link rel="stylesheet" href="/ghost-emotions-refined.css?v=1">
 <link rel="stylesheet" href="/ghost-emotions-concept.css?v=1">
+  <link rel="stylesheet" href="/ghost-intelligence.css?v=1">
 <link rel="stylesheet" href="/news-exhibition.css?v=2">
 <link rel="stylesheet" href="/dossier-reference.css?v=1">
 <link rel="stylesheet" href="/dossier-lightbox.css?v=2">
@@ -802,8 +803,9 @@
   </footer>
   <script src="/dossier-lightbox.js?v=2"></script>
   <script src="/dossier-attachments.js?v=modal-2"></script>
-  <script src="/materials.js?v=reference-1"></script>
-  <script src="/search.js?v=reference-1"></script>
+  <script src="/materials.js?v=ghost-1"></script>
+  <script src="/search.js?v=ghost-1"></script>
+  <script src="/ghost-intelligence.js?v=1"></script>
   <script>
     const authPanel = document.querySelector(".auth-panel");
     const authForm = document.getElementById("auth-form");
@@ -1407,6 +1409,9 @@
               }
             }
           }
+          document.dispatchEvent(new CustomEvent("iterum:assistant-evidence-opened", {
+            detail: {caseId: currentCaseId, kind:"mail", id:item.id, title:item.title || "Письмо"}
+          }));
           renderMailClient();
         }
         function formatMailStamp(value) {
@@ -1911,7 +1916,7 @@
 
     const assistantHelp = {
       mail: "Почта — здесь появляются сообщения по делу. Открой приложение «Почта», чтобы читать письма и просматривать вложения. Иногда полезно перечитать письмо: люди не всегда говорят прямо.",
-      search: "Поиск данных помогает искать сведения в базе текущего дела. Введи имя, идентификатор или ключевое слово. Поиск работает только в пределах доступных материалов.",
+      search: "«Поиск данных» ищет людей только по имени и фамилии. Введи их в два отдельных поля. Поиск по номерам и ключевым словам не поддерживается.",
       materials: "В «Материалах дела» собраны документы и другие доступные материалы. Открывай их и изучай внимательно. Я бы ничего не пропускал — даже если документ кажется скучным.",
       windows: "Нажми на значок приложения — оно сразу откроется на весь рабочий стол. Для закрытия нажми × в верхнем углу. Если потеряешься — нажми на меня."
     };
@@ -2038,7 +2043,16 @@
       event.preventDefault();
       const message = assistantChatInput.value.trim();
       if (!message) return;
-      const answer = answerAssistantQuestion(message);
+      const brain = window.iterumGhostBrain;
+      const snapshot = {
+        caseId: currentCaseId,
+        app: getAssistantCurrentApp(),
+        openedApps: assistantMemory.openedApps,
+        unread: currentCaseId ? archiveMaterials.filter(item =>
+          item.case_id === currentCaseId && isVisibleMail(item) && !item.is_read
+        ).length : 0
+      };
+      const answer = brain?.answer(message, snapshot) || answerAssistantQuestion(message);
       const mood = /спасибо|привет|пока/.test(message.toLowerCase()) ? "happy" : /подсказ|что дальше|верси|провер|дум|сложно|трудно|устал|запутал/.test(message.toLowerCase()) ? "thinking" : /винов|страшно|ошибк|не работает/.test(message.toLowerCase()) ? "surprised" : /интерес|кто ты|что умеешь/.test(message.toLowerCase()) ? "curious" : "calm";
       assistantSay(answer, mood, message);
       assistantChatInput.value = "";
@@ -2069,12 +2083,8 @@
       assistantMemory.searches++;
       recordAssistantAction("выполнил поиск");
     });
-    document.getElementById("player-archive").addEventListener("click", event => {
-      if (event.target.closest(".desktop-window") && !event.target.closest(".player-tool-heading, .window-close")) {
-        assistantMemory.inspectedItems++;
-        recordAssistantAction("изучил материал");
-      }
-    }, true);
+    // Real evidence-open events are emitted from mail, materials and dossiers.
+    // Generic clicks no longer count as material examination.
     document.addEventListener("keydown", event => {
       if (event.key === "Escape") {
         assistantLaunchOverlay.hidden = true;

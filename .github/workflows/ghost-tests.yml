@@ -29,5 +29,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install local browser AI engine
+        run: npm install --no-audit --no-fund
+      - name: Verify AI engine packaged inside site
+        run: |
+          test -s public/vendor/wllama/index.js
+          test -s public/vendor/wllama/wasm/wllama.wasm
+          test -s public/vendor/wllama-compat/wasm/wllama.wasm
       - name: Run ghost regression tests
         run: npm test

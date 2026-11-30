@@ -1161,7 +1161,10 @@
       }
       const changedAssistantCase=currentCaseId!==caseId;
       currentCaseId = caseId;
-      if (changedAssistantCase) void window.iterumGhostMemory?.load(caseId);
+      if (changedAssistantCase) {
+        loadAssistantMemory();
+        void window.iterumGhostMemory?.load(caseId);
+      }
       try { localStorage.setItem("iterum:last-case:" + memberEmail.textContent, caseId); } catch {}
       availableCases.hidden = true;
       playerArchive.hidden = false;
@@ -1839,7 +1842,6 @@
       assistantLaunchOverlay.hidden = true;
       if (!caseId) return;
       openCase(caseId);
-      loadAssistantMemory();
       recordAssistantAction("начало расследования");
       if (withAssistant) {
         assistantChat.hidden = false;

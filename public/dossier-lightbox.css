@@ -4,10 +4,10 @@
   inset: 0;
   margin: auto;
   padding: 0;
-  width: min(940px, 96vw);
-  height: min(960px, 96dvh);
-  max-width: 96vw;
-  max-height: 96dvh;
+  width: min(1560px, 98vw);
+  height: 98dvh;
+  max-width: 98vw;
+  max-height: 98dvh;
   border: 1px solid #6d849e;
   border-radius: 12px;
   overflow: hidden;
@@ -37,17 +37,17 @@
 .iterum-dossier-lightbox-stage {
   min-height:0;min-width:0;flex:1;
   display:flex;align-items:flex-start;justify-content:center;
-  padding:16px;overflow:auto;background:#202733;
+  padding:18px;overflow:auto;background:#202733;scrollbar-gutter:stable;
 }
 .iterum-dossier-lightbox-page {
-  display:block;margin:auto;
-  width:auto;height:auto;max-width:100%;
-  max-height:calc(96dvh - 154px);
+  display:block;margin:0 auto;
+  flex:0 0 auto;width:min(1120px, 100%);height:auto;
+  max-width:none;max-height:none;
   object-fit:contain;background:white;box-shadow:0 2px 26px rgba(0,0,0,.4);
 }
 .iterum-dossier-lightbox.is-zoomed .iterum-dossier-lightbox-stage {justify-content:flex-start;align-items:flex-start;}
 .iterum-dossier-lightbox.is-zoomed .iterum-dossier-lightbox-page {
-  flex-shrink:0;max-width:none;max-height:none;width:min(1440px,180vw);height:auto;margin:0 auto;
+  flex-shrink:0;max-width:none;max-height:none;width:min(1500px,180vw);height:auto;margin:0 auto;
 }
 .iterum-dossier-lightbox-navigation {
   display:flex;justify-content:space-between;align-items:center;gap:10px;
@@ -74,7 +74,7 @@
   .iterum-dossier-lightbox-title {font-size:12px;}
   .iterum-dossier-lightbox-tool {padding:6px 8px;font-size:11px;}
   .iterum-dossier-lightbox-stage {padding:9px;}
-  .iterum-dossier-lightbox-page {max-height:calc(100dvh - 132px);}
+  .iterum-dossier-lightbox-page {width:100%;height:auto;max-height:none;}
   .iterum-dossier-lightbox-navigation {padding:9px 11px;}
   .iterum-dossier-lightbox-nav {padding:8px;font-size:11px;}
   .iterum-dossier-lightbox.is-zoomed .iterum-dossier-lightbox-page {width:160vw;}

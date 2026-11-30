@@ -166,7 +166,7 @@
     const row=document.createElement("div");
     row.className="iterum-assistant-quick-actions";
     row.setAttribute("aria-label","Быстрые вопросы помощнику");
-    for(const [label,query] of [["Что дальше?","что дальше"],["Подсказка","дай подсказку"],["Обсудить улику","расскажи о последнем документе"],["Мой прогресс","мой прогресс"]]){
+    for(const [label,query] of [["Что дальше?","что дальше"],["Подсказка","дай подсказку"],["Обсудить улику","расскажи о последнем документе"],["Мой прогресс","мой прогресс"],["Мои версии","мои версии"]]){
       const button=document.createElement("button");
       button.type="button";button.textContent=label;
       button.addEventListener("click",()=>{input.value=query;compose.requestSubmit();});

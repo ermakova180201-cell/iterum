@@ -5,8 +5,9 @@
  */
 (() => {
   "use strict";
-  const MODULE_URL="https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.js";
-  const WASM_URL="https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm";
+  const MODULE_URL="/vendor/wllama/index.js";
+  const WASM_URL="/vendor/wllama/wasm/wllama.wasm";
+  const COMPAT_WASM_URL="/vendor/wllama-compat/wasm/wllama.wasm";
   const MODEL_URL="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf";
   const SYSTEM="Ты маленькое дружелюбное привидение из вымышленного детективного приложения ITERUM. Общайся на русском, естественно, с лёгким юмором. Отвечай кратко (1-3 предложения). Ты НЕ знаешь обстоятельств дела, личностей преступников, содержания документов, истинной концовки или закрытых материалов. Не придумывай факты расследования и не давай разгадок. Если вопрос относится к уликам, предложи попросить игровую подсказку. Не утверждай, что видел действия игрока.";
   const investigation=/авари|дтп|романов|иль[яиюе]|вер[аыуе]|андр[ею]|atlas|атлас|центр|эксперимент|винов|подозре|доказ|преступ|разгад|спойлер|секрет|следств|расслед|ули[кц]|досье|письм|почт|новост|газет|документ|архив|свидетел|материал|штраф|протокол|автомоб|машин|постановлен|провер|вложен|поиск данн|памят|верси|подсказ|факт|источник|официальн|происшеств|хронолог|время дтп/i;
@@ -38,10 +39,12 @@
     return message.length>0 && message.length<=180 && !investigation.test(message.toLocaleLowerCase("ru-RU").replace(/ё/g,"е"));
   }
   async function getWllama(){
-    // Imported only after a click. Browser must be able to reach this CDN once.
+    // The engine is served by ITERUM; no external JavaScript CDN is needed.
     const pkg=await import(MODULE_URL);
-    if(typeof pkg.Wllama!=="function")throw Error("Модуль ИИ недоступен.");
-    return new pkg.Wllama({default:WASM_URL});
+    if(typeof pkg.Wllama!=="function")throw Error("Модуль ИИ не найден.");
+    const engine=new pkg.Wllama({default:WASM_URL});
+    engine.setCompat({wasm:COMPAT_WASM_URL});
+    return engine;
   }
   async function loadFrom(file){
     if(loading)return loading;
@@ -51,11 +54,14 @@
       return true;
     }
     const myEpoch=epoch;
-    describe(file?"Открываю модель с компьютера…":"Загружаю модель (около 491 МБ)…","loading");
+    let stage="engine";
+    describe("Подключаю встроенный движок ИИ…","loading");
     loading=(async()=>{
       const engine=await getWllama();
+      stage="model";
+      describe(file?"Открываю выбранную модель…":"Скачиваю модель (491 МБ). При первом запуске нужна сеть…","loading");
       const options={
-        n_ctx:1024,n_threads:1,
+        n_ctx:1024,n_threads:1,n_gpu_layers:0,
         progressCallback:({loaded,total})=>{
           if(myEpoch!==epoch || !total)return;
           const percent=Math.max(0,Math.min(100,Math.round(loaded/total*100)));
@@ -64,6 +70,7 @@
       };
       if(file) await engine.loadModel([file],options);
       else await engine.loadModelFromUrl(MODEL_URL,options);
+      stage="ready";
       if(myEpoch!==epoch)return false;
       runtime=engine;
       enabled=true;
@@ -73,7 +80,11 @@
     })().catch(error=>{
       if(myEpoch===epoch){
         enabled=false;
-        describe("Не удалось загрузить ИИ. Обычный помощник работает. Можно выбрать файл .gguf.","error");
+        const detail=String(error?.message||"").replace(/\s+/g," ").slice(0,125);
+        const reason=stage==="engine"?"Не загружен встроенный движок ИИ (нужно обновить файлы сайта).":
+          file?"Не удалось открыть выбранный GGUF. Проверь файл и свободную память компьютера.":
+          "Не удалось скачать или запустить модель. Возможно, источник недоступен в России.";
+        describe(reason+" Обычный помощник работает. "+(stage==="engine"?"":'Можно выбрать файл .gguf. ')+(detail?"Причина: "+detail:""),"error");
       }
       console.warn("ITERUM local AI:",error?.message||error);
       return false;

@@ -18,7 +18,12 @@
         if(unique.has(id))continue;
         unique.add(id);
         const a=Math.max(0,match.index-28),b=Math.min(text.length,match.index+match[0].length+55);
-        const quote=text.slice(a,b).replace(/\s+/g," ").trim();
+        // Quote only the sentence around this date, not the next unrelated
+        // sentence (which might even contain an invalid date).
+        let quote=text.slice(a,b).replace(/\s+/g," ").trim();
+        const dateEnd=match.index-a+match[0].length;
+        const sentenceEnd=quote.indexOf(". ",dateEnd);
+        if(sentenceEnd>=0)quote=quote.slice(0,sentenceEnd+1);
         rows.push({key,date:String(day).padStart(2,"0")+"."+String(month).padStart(2,"0")+"."+year,
           title:String(doc.title||"Материал").slice(0,110),
           quote:(a?"…":"")+quote+(b<text.length?"…":"")});

@@ -69,9 +69,10 @@
     if(entries.some(x=>key(x)===idKey))return;
     pending.add(idKey);
     const saveCase=caseId;
+    const saveEpoch=loadNumber;
     try{
       const data=await request("POST","/api/player/ghost-journal",{caseId:saveCase,kind,id});
-      if(saveCase!==caseId||saveCase!==currentCase())return;
+      if(saveEpoch!==loadNumber || saveCase!==caseId || saveCase!==currentCase())return;
       store({kind:data.kind,evidence_id:data.id,title:data.title,note:""});
     }catch(error){
       // A refused/unavailable record is not silently marked as persistent.

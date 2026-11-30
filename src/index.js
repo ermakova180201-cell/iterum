@@ -1,4 +1,5 @@
 import { handleGhostJournal } from "./ghost-journal.js";
+import { handleAtlasPlayer,handleAtlasAdmin,ensureAtlasTables } from "./atlas-program.js";
 import { ILYA_FINE_FILENAME, ILYA_FINE_BASE64 } from "./dossier-ilya-romanov-fine.js";
 const encoder = new TextEncoder();
 const ADMIN_EMAIL = "ermakova18.02.01@gmail.com";
@@ -198,6 +199,11 @@ async function handleApi(request, env) {
     return handleGhostJournal(request,env,user,{
       json,adminEmail:ADMIN_EMAIL,ensureDossierDiscoveryTable,ensureDossierFilesTable
     });
+  }
+
+  if (url.pathname.startsWith("/api/player/atlas/")) {
+    const user=await currentUser(request,env);
+    return handleAtlasPlayer(request,env,user);
   }
 
   const materialFilesRoute = url.pathname.match(/^\/api\/player\/materials\/([a-f0-9]+)\/files$/);
@@ -508,6 +514,11 @@ async function handleApi(request, env) {
     return json({ dossiers: rows.results || [] });
   }
 
+  if (url.pathname.startsWith("/api/admin/atlas/")) {
+    const user=await currentUser(request,env);
+    return handleAtlasAdmin(request,env,user,ADMIN_EMAIL,randomToken);
+  }
+
   if (url.pathname.startsWith("/api/admin/")) {
     const user = await currentUser(request, env);
     if (!user) return json({ error: "Требуется вход в аккаунт." }, 401);
@@ -697,13 +708,15 @@ async function handleApi(request, env) {
       if (!existing) return json({ error: "Дело не найдено." }, 404);
 
       await ensureDossierDiscoveryTable(env);
+      await ensureAtlasTables(env);
       const results = await env.DB.batch([
         env.DB.prepare("DELETE FROM player_material_reads WHERE user_id = ? AND material_id IN (SELECT id FROM materials WHERE case_id = ?)").bind(user.id, caseId),
         env.DB.prepare("DELETE FROM material_unlocks WHERE user_id = ? AND material_id IN (SELECT id FROM materials WHERE case_id = ?)").bind(user.id, caseId),
         env.DB.prepare("DELETE FROM player_progress WHERE user_id = ? AND case_id = ?").bind(user.id, caseId),
         env.DB.prepare("DELETE FROM player_notes WHERE user_id = ? AND case_id = ?").bind(user.id, caseId),
         env.DB.prepare("DELETE FROM player_dossier_discoveries WHERE user_id = ? AND case_id = ?").bind(user.id, caseId),
-        env.DB.prepare("DELETE FROM player_clues WHERE user_id = ? AND case_id = ?").bind(user.id, caseId)
+        env.DB.prepare("DELETE FROM player_clues WHERE user_id = ? AND case_id = ?").bind(user.id, caseId),
+        env.DB.prepare("DELETE FROM atlas_installs WHERE user_id = ? AND case_id = ?").bind(user.id, caseId)
       ]);
       const removed = (results || []).reduce((sum, item) => sum + Number(item.meta?.changes || 0), 0);
       return json({ ok: true, removedRecords: removed });

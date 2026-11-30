@@ -107,8 +107,23 @@
       if (!response.ok) throw Error(data.error || "Не удалось сохранить досье.");
       if (getCaseId() !== caseId) return;
       notice.textContent = "СОХРАНЕНО В «МАТЕРИАЛАХ ДЕЛА»";
+      // Only after the server confirms discovery of this public dossier.
       document.dispatchEvent(new CustomEvent("iterum:assistant-evidence-opened", {
-        detail: { caseId, kind: "dossier", id: person.id, title: person.title || person.full_name || "Досье" }
+        detail: {
+          caseId, kind: "dossier", id: person.id,
+          title: person.title || person.full_name || "Досье",
+          text: [
+            person.biography,
+            person.birth_date && "Дата рождения: " + person.birth_date,
+            person.residence && "Место проживания: " + person.residence,
+            person.occupation && "Профессия: " + person.occupation,
+            person.workplace && "Место работы: " + person.workplace,
+            person.marital_status && "Семейное положение: " + person.marital_status,
+            person.spouse && "Супруг или супруга: " + person.spouse,
+            person.children && "Дети: " + person.children
+          ].filter(Boolean).join(". "),
+          meta: person.life_status || person.summary || ""
+        }
       }));
       const area = notice.closest("article")?.querySelector(".dossier-attachment-area");
       if (area && typeof window.iterumRenderDossierFiles === "function") window.iterumRenderDossierFiles(person.id, area);

@@ -89,7 +89,7 @@
     if(!result.installed)throw Error("Не удалось установить просмотрщик.");
     await refresh(caseId);
     if(caseId!==window.iterumSelectedCaseId?.())return;
-    if(icon && !icon.hidden){icon.click();await open();}
+    if(icon && !icon.hidden)icon.click();
   }
   document.addEventListener("iterum:case-selected",event=>{void refresh(event.detail?.caseId||null);});
   icon?.addEventListener("click",()=>{void open();});

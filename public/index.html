@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="/dossier-reference.css?v=1">
 <link rel="stylesheet" href="/dossier-lightbox.css?v=2">
   <link rel="stylesheet" href="/desktop-maximized.css?v=1">
+  <link rel="stylesheet" href="/atlas-program.css?v=1">
 
   <script defer src="/dossiers.js?v=dossier-files-2"></script>
 </head>
@@ -119,6 +120,10 @@
                 <span class="desktop-icon-art folder-art news-art" aria-hidden="true"><svg class="iterum-app-glyph" viewBox="0 0 80 80"><use href="/workstation-icons.svg#news"></use></svg><span class="folder-paper"></span></span>
                 <span class="icon-caption">Новости</span>
               </button>
+              <button class="desktop-icon atlas-program-icon" id="atlas-program-icon" type="button" data-open-window="atlas-window" aria-label="Слитые файлы ATLAS" title="Слитые файлы" hidden>
+                <span class="desktop-icon-art atlas-program-art" aria-hidden="true">▧</span>
+                <span class="icon-caption">Слитые файлы</span>
+              </button>
               <button class="desktop-icon" type="button" data-open-window="assistant-emotions-window" aria-label="Тест эмоций" title="Тест эмоций">
                 <span class="desktop-icon-art folder-art assistant-emotions-art" aria-hidden="true"><svg class="iterum-app-glyph" viewBox="0 0 80 80"><use href="/workstation-icons.svg#emotions"></use></svg><span class="folder-paper"></span><span class="emotion-folder-mark">☺</span></span>
                 <span class="icon-caption">Тест эмоций</span>
@@ -159,6 +164,12 @@
 </div>
 <div class="desktop-notice-toast" id="desktop-notice-toast" role="status" aria-live="polite" hidden></div>
             <div class="desktop-wallpaper-mark" aria-hidden="true">ITERUM</div><div class="iterum-workstation-footnote" aria-hidden="true">СЛЕДСТВЕННЫЙ АРХИВ / NODE 04</div>
+        <section id="atlas-window" class="player-tool-section desktop-window iterum-unified-window atlas-program-window" aria-labelledby="atlas-heading" hidden>
+          <div class="player-tool-heading window-drag-handle"><div class="atlas-window-heading"><span class="section-kicker">АТЛАС / ЛОКАЛЬНАЯ КОПИЯ АРХИВА</span><h2 id="atlas-heading">СЛИТЫЕ ФАЙЛЫ</h2><p>Фрагменты внутреннего архива. Подключение к действующей сети отсутствует.</p></div><button type="button" class="window-close" data-close-window="atlas-window" aria-label="Закрыть окно">×</button></div>
+          <div class="atlas-program-main"><aside class="atlas-program-sidebar"><div class="atlas-sidebar-title">КАТАЛОГ ИЗВЛЕЧЁННЫХ ЗАПИСЕЙ</div><div id="atlas-program-list" class="atlas-program-list" aria-label="Доступные файлы ATLAS"><p>Загрузка каталога…</p></div></aside><section id="atlas-program-reader" class="atlas-program-reader" aria-live="polite"><p class="atlas-program-placeholder">Выбери файл слева, чтобы изучить его содержимое.</p></section></div>
+          <div class="atlas-program-footnote">Локальная копия • Файлы могут быть неполными • Сопоставляйте сведения с другими источниками</div>
+        </section>
+
         <section id="search-window" class="player-tool-section desktop-window search-terminal search-personnel" aria-labelledby="search-heading" hidden>
           <div class="player-tool-heading window-drag-handle">
             <div class="search-window-topline">
@@ -562,6 +573,22 @@
         </div>
         <p class="admin-intro">Активное дело автоматически доступно всем зарегистрированным игрокам. Материалы сохраняются как черновики; публикация открывает материал всем игрокам. Выпускайте материалы последовательно, по мере развития расследования.</p>
 
+        <section class="atlas-admin-panel" aria-label="Управление программой Слитые файлы">
+          <h3>Слитые файлы — архив ATLAS</h3>
+          <p>Программа появляется после прочтения письма «Доступ к архиву ATLAS». Сначала создайте черновик письма. Перед публикацией задайте условие его получения и задержку. Документы внутри программы публикуются отдельно.</p>
+          <div class="atlas-admin-controls"><select id="atlas-admin-case" aria-label="Дело для ATLAS"><option value="">Выберите дело</option></select><button type="button" id="atlas-admin-refresh">Загрузить дела / файлы</button><button type="button" id="atlas-admin-draft">Создать черновик письма</button></div>
+          <form id="atlas-admin-form" class="atlas-admin-form">
+            <input name="fileCode" maxlength="40" required placeholder="Код файла, например AT-001" aria-label="Код файла">
+            <input name="title" maxlength="160" required placeholder="Название документа" aria-label="Название документа">
+            <input name="classification" maxlength="60" value="СЛУЖЕБНЫЙ" placeholder="Гриф" aria-label="Гриф доступа">
+            <input name="sortOrder" type="number" min="0" max="10000" value="0" aria-label="Порядок">
+            <textarea name="summary" maxlength="600" rows="2" placeholder="Короткое описание (необязательно)" aria-label="Описание файла"></textarea>
+            <textarea name="content" maxlength="25000" rows="5" placeholder="Текст записи ATLAS — виден игрокам только после отдельной публикации" aria-label="Содержимое файла"></textarea>
+            <button type="submit">Сохранить файл как черновик</button>
+          </form>
+          <div id="atlas-admin-files" class="atlas-admin-files"></div><p id="atlas-admin-message" role="status"></p>
+        </section>
+
         <div class="admin-columns">
           <form class="admin-form" id="case-form">
             <h3>Новое дело</h3>
@@ -810,6 +837,7 @@
   <script src="/ghost-evidence-dialogue.js?v=5"></script>
   <script src="/ghost-contradictions.js?v=1"></script>
   <script src="/ghost-investigator.js?v=1"></script>
+  <script src="/atlas-program.js?v=1"></script>
   <script src="/ghost-personality.js?v=2"></script>
   <script src="/ghost-intelligence.js?v=6"></script>
   <script>
@@ -1164,6 +1192,7 @@
       }
       const changedAssistantCase=currentCaseId!==caseId;
       currentCaseId = caseId;
+      document.dispatchEvent(new CustomEvent("iterum:case-selected",{detail:{caseId}}));
       if (changedAssistantCase) {
         loadAssistantMemory();
         void window.iterumGhostMemory?.load(caseId);
@@ -1509,6 +1538,22 @@
               details.append(name,address); senderRow.append(avatar,details);
               const body = document.createElement("div"); body.className = "mail-reader-body"; body.textContent = item.content || "Содержание письма не добавлено.";
               reader.append(top,subject,senderRow,body);
+              if(window.iterumAtlasProgram?.isInstallLetter(item)){
+                const link=document.createElement("a");
+                link.className="atlas-mail-install-link"; link.href="#atlas-install-viewer";
+                link.textContent="УСТАНОВИТЬ ПРОСМОТРЩИК «СЛИТЫЕ ФАЙЛЫ»";
+                link.addEventListener("click",async ev=>{
+                  ev.preventDefault();link.setAttribute("aria-disabled","true");
+                  link.textContent="Подготавливаем программу…";
+                  const contextCase=currentCaseId;
+                  try{await window.iterumAtlasProgram.installFromMail(contextCase,item.id);
+                    if(contextCase!==currentCaseId)return;
+                    link.textContent="УСТАНОВЛЕНО ✓ ОТКРЫТЬ";
+                  }catch(error){link.textContent=error.message||"Не удалось установить программу.";}
+                  finally{link.removeAttribute("aria-disabled");}
+                });
+                reader.append(link);
+              }
               const attachmentArea = document.createElement("section"); attachmentArea.className = "mail-attachments";
               const attachmentTitle = document.createElement("h4"); attachmentTitle.textContent = "ВЛОЖЕНИЯ";
               attachmentArea.append(attachmentTitle);
@@ -2245,7 +2290,7 @@
             desktopShell.querySelectorAll("[data-open-window]").forEach(button => button.classList.toggle("is-selected", button.dataset.openWindow === opener.dataset.openWindow));
             const runningApps = document.getElementById("taskbar-running-apps");
             if (runningApps) {
-              const appNames = { "mail-window": ["✉", "Почта"], "search-window": ["⌕", "Поиск данных"], "materials-window": ["▤", "Материалы дела"], "help-window": ["?", "Помощь"], "news-window": ["◈", "Новости"], "assistant-emotions-window": ["☺", "Тест эмоций"] };
+              const appNames = { "atlas-window": ["▧", "Слитые файлы"], "mail-window": ["✉", "Почта"], "search-window": ["⌕", "Поиск данных"], "materials-window": ["▤", "Материалы дела"], "help-window": ["?", "Помощь"], "news-window": ["◈", "Новости"], "assistant-emotions-window": ["☺", "Тест эмоций"] };
               const app = appNames[opener.dataset.openWindow] || ["▣", win.querySelector("h2")?.textContent.trim() || "Приложение"];
               runningApps.replaceChildren();
               const runningButton = document.createElement("button");

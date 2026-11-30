@@ -1,0 +1,145 @@
+/* ITERUM: fictional ATLAS archive viewer. No executable files are downloaded.
+ * Private archive content lives in D1, never in public site assets.
+ * A published, delivered, READ anonymous email is the sole installation key.
+ */
+export const ATLAS_INSTALL_LETTER="Доступ к архиву ATLAS";
+const idPattern=/^[a-f0-9]{32}$/;
+const reply=(data,status=200)=>new Response(JSON.stringify(data),{
+  status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"private, no-store"}
+});
+export async function ensureAtlasTables(env){
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS atlas_installs ("+
+    "user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,"+
+    "case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,"+
+    "letter_id TEXT NOT NULL REFERENCES materials(id) ON DELETE CASCADE,"+
+    "installed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),"+
+    "PRIMARY KEY(user_id,case_id))").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS atlas_files ("+
+    "id TEXT PRIMARY KEY,case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,"+
+    "file_code TEXT NOT NULL,title TEXT NOT NULL,classification TEXT NOT NULL DEFAULT 'СЛУЖЕБНЫЙ',"+
+    "summary TEXT NOT NULL DEFAULT '',content TEXT NOT NULL DEFAULT '',"+
+    "sort_order INTEGER NOT NULL DEFAULT 0,"+
+    "is_published INTEGER NOT NULL DEFAULT 0 CHECK(is_published IN (0,1)),"+
+    "created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))").run();
+}
+async function liveLetter(env,userId,caseId,letterId=""){
+  const row=await env.DB.prepare(
+    "SELECT m.id FROM materials m JOIN cases c ON c.id=m.case_id "+
+    "JOIN player_material_reads r ON r.material_id=m.id AND r.user_id=? "+
+    "WHERE m.case_id=? AND c.status='active' AND m.is_published=1 "+
+    "AND m.material_type='email' AND m.title=? "+
+    "AND (m.delivery_mode='automatic' OR EXISTS("+
+    "SELECT 1 FROM material_unlocks u WHERE u.user_id=? AND u.material_id=m.id "+
+    "AND u.unlocked_at<=strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))) "+
+    "AND (?='' OR m.id=?) ORDER BY m.created_at DESC LIMIT 1"
+  ).bind(userId,caseId,ATLAS_INSTALL_LETTER,userId,letterId,letterId).first();
+  return row||null;
+}
+async function installed(env,userId,caseId){
+  return env.DB.prepare("SELECT letter_id FROM atlas_installs WHERE user_id=? AND case_id=?")
+    .bind(userId,caseId).first();
+}
+export async function handleAtlasPlayer(request,env,user){
+  if(!user)return reply({error:"Требуется вход в аккаунт."},401);
+  const url=new URL(request.url);
+  if(!["GET","POST"].includes(request.method))return reply({error:"Метод недоступен."},405);
+  if(request.method==="POST"){
+    const origin=request.headers.get("origin");
+    if(origin && origin!==url.origin)return reply({error:"Недопустимый источник."},403);
+    if(!request.headers.get("content-type")?.includes("application/json"))
+      return reply({error:"Ожидается JSON."},415);
+  }
+  let body={};
+  if(request.method==="POST"){
+    try{body=await request.json();}catch{return reply({error:"Некорректный запрос."},400);}
+  }
+  const caseId=request.method==="GET"?url.searchParams.get("caseId"):body.caseId;
+  if(!idPattern.test(String(caseId||"")))return reply({error:"Неверное дело."},400);
+  const state=await env.DB.prepare("SELECT status FROM cases WHERE id=?").bind(caseId).first();
+  if(!state||state.status!=="active")return reply({error:"Дело недоступно."},403);
+  await ensureAtlasTables(env);
+  const letter=await liveLetter(env,user.id,caseId);
+  const install=await installed(env,user.id,caseId);
+  const canOpen=Boolean(letter&&install&&install.letter_id===letter.id);
+  if(request.method==="GET"&&url.pathname==="/api/player/atlas/status")
+    return reply({eligible:!!letter,installed:canOpen});
+  if(request.method==="POST"&&url.pathname==="/api/player/atlas/install"){
+    const letterId=String(body.letterId||"");
+    if(!idPattern.test(letterId)||!await liveLetter(env,user.id,caseId,letterId))
+      return reply({error:"Сначала открой письмо с доступом от анонимного заказчика."},403);
+    await env.DB.prepare("INSERT INTO atlas_installs(user_id,case_id,letter_id) VALUES(?,?,?) "+
+      "ON CONFLICT(user_id,case_id) DO UPDATE SET letter_id=excluded.letter_id")
+      .bind(user.id,caseId,letterId).run();
+    return reply({ok:true,installed:true});
+  }
+  if(request.method==="GET"&&url.pathname==="/api/player/atlas/files"){
+    if(!canOpen)return reply({error:"Программа ещё не установлена или доступ отозван."},403);
+    const rows=await env.DB.prepare(
+      "SELECT file_code,title,classification,summary,content FROM atlas_files "+
+      "WHERE case_id=? AND is_published=1 ORDER BY sort_order,created_at,id"
+    ).bind(caseId).all();
+    return reply({files:rows.results||[]});
+  }
+  return reply({error:"Не найдено."},404);
+}
+export async function handleAtlasAdmin(request,env,user,adminEmail,randomToken){
+  if(!user)return reply({error:"Требуется вход в аккаунт."},401);
+  if(user.email.toLowerCase()!==adminEmail)return reply({error:"Доступ запрещён."},403);
+  const url=new URL(request.url);
+  if(request.method!=="GET"){
+    const origin=request.headers.get("origin");
+    if(origin && origin!==url.origin)return reply({error:"Недопустимый источник."},403);
+    if(!request.headers.get("content-type")?.includes("application/json"))
+      return reply({error:"Ожидается JSON."},415);
+  }
+  await ensureAtlasTables(env);
+  if(request.method==="GET"&&url.pathname==="/api/admin/atlas/files"){
+    const caseId=url.searchParams.get("caseId");
+    if(!idPattern.test(String(caseId||"")))return reply({error:"Неверное дело."},400);
+    const rows=await env.DB.prepare(
+      "SELECT id,file_code,title,classification,summary,content,sort_order,is_published "+
+      "FROM atlas_files WHERE case_id=? ORDER BY sort_order,created_at,id"
+    ).bind(caseId).all();
+    return reply({files:rows.results||[]});
+  }
+  if(request.method==="POST"&&url.pathname==="/api/admin/atlas/files"){
+    let data;
+    try{data=await request.json();}catch{return reply({error:"Некорректный запрос."},400);}
+    const caseId=String(data.caseId||"");
+    const fileCode=String(data.fileCode||"").trim();
+    const title=String(data.title||"").trim();
+    const classification=String(data.classification||"СЛУЖЕБНЫЙ").trim();
+    const summary=String(data.summary||"").trim();
+    const content=String(data.content||"").trim();
+    const sortOrder=Number(data.sortOrder??0);
+    if(!idPattern.test(caseId)||!fileCode||fileCode.length>40||
+       !title||title.length>160||classification.length>60||
+       summary.length>600||content.length>25000||
+       !Number.isInteger(sortOrder)||sortOrder<0||sortOrder>10000)
+      return reply({error:"Проверь поля файла ATLAS."},400);
+    const exists=await env.DB.prepare("SELECT id FROM cases WHERE id=?").bind(caseId).first();
+    if(!exists)return reply({error:"Дело не найдено."},404);
+    const id=randomToken(16);
+    await env.DB.prepare(
+      "INSERT INTO atlas_files(id,case_id,file_code,title,classification,summary,content,sort_order,is_published) "+
+      "VALUES(?,?,?,?,?,?,?,?,0)"
+    ).bind(id,caseId,fileCode,title,classification,summary,content,sortOrder).run();
+    return reply({ok:true,id,published:false});
+  }
+  const item=url.pathname.match(/^\/api\/admin\/atlas\/files\/([a-f0-9]{32})$/);
+  if(item&&["PATCH","DELETE"].includes(request.method)){
+    const row=await env.DB.prepare("SELECT id FROM atlas_files WHERE id=?").bind(item[1]).first();
+    if(!row)return reply({error:"Файл не найден."},404);
+    if(request.method==="DELETE"){
+      await env.DB.prepare("DELETE FROM atlas_files WHERE id=?").bind(item[1]).run();
+      return reply({ok:true});
+    }
+    let body;
+    try{body=await request.json();}catch{return reply({error:"Некорректный запрос."},400);}
+    if(typeof body.isPublished!=="boolean")return reply({error:"Укажи статус публикации."},400);
+    await env.DB.prepare("UPDATE atlas_files SET is_published=? WHERE id=?")
+      .bind(body.isPublished?1:0,item[1]).run();
+    return reply({ok:true});
+  }
+  return reply({error:"Не найдено."},404);
+}

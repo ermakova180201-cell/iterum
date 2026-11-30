@@ -1,0 +1,43 @@
+/* ATLAS: fictional archive viewer and author tools; matches the blue ITERUM workstation. */
+#atlas-program-icon[hidden],#atlas-window[hidden]{display:none!important}
+.atlas-program-icon .atlas-program-art{display:flex;align-items:center;justify-content:center;color:#a6d9fc;font-size:32px;text-shadow:0 0 16px #2b83bd;box-shadow:inset 0 0 20px #152b43;border:1px solid #477398;border-radius:12px;background:linear-gradient(145deg,#294b69,#11273b)}
+.atlas-program-window{color:#dbe9f5;background:linear-gradient(160deg,#102337,#0a1422);overflow:hidden}
+.atlas-program-window .player-tool-heading{display:flex;align-items:flex-start;justify-content:space-between;padding:18px 24px 12px;border-bottom:1px solid #365674;background:#122942}
+.atlas-window-heading h2{color:#e6f4ff;font-size:24px;letter-spacing:.08em;margin:4px 0}
+.atlas-window-heading p{color:#a7bfd5;font-size:12px;margin:2px 0}
+.atlas-program-main{display:grid;grid-template-columns:minmax(210px,30%) minmax(0,1fr);height:calc(100% - 160px);min-height:180px}
+.atlas-program-sidebar{border-right:1px solid #314e65;background:#12273d;min-width:0;overflow:auto;padding:16px 12px}
+.atlas-sidebar-title{font:600 10px/1.5 "IBM Plex Mono",monospace;letter-spacing:.1em;color:#95bedf;margin-bottom:12px}
+.atlas-program-list{display:grid;align-content:start;gap:7px}
+.atlas-program-file{display:grid;text-align:left;width:100%;gap:7px;border:1px solid #2e4d66;background:#1a354e;color:#eff8ff;padding:13px;border-radius:7px;cursor:pointer;line-height:1.5;overflow-wrap:anywhere}
+.atlas-program-file small{font-size:10px;color:#8fb4d0;letter-spacing:.07em}
+.atlas-program-file:hover,.atlas-program-file.is-selected{border-color:#80bfef;background:#244967}
+.atlas-program-reader{overflow:auto;padding:26px 30px;background:linear-gradient(180deg,#0d1d2d,#101e2b)}
+.atlas-program-reader h3{font-size:22px;line-height:1.35;color:#f1f8fd;margin:10px 0}
+.atlas-reader-code,.atlas-reader-classification{font:600 11px/1.5 "IBM Plex Mono",monospace;letter-spacing:.13em;color:#8fbadc}
+.atlas-reader-classification{color:#e1c89d}
+.atlas-reader-summary{font-size:13px;color:#b1c9df;margin:12px 0}
+.atlas-reader-paper{white-space:pre-wrap;overflow-wrap:anywhere;font:400 14px/1.75 "Manrope",sans-serif;background:#e4e6e5;color:#182a36;border-radius:5px;padding:24px 28px;margin:18px 0 12px;max-width:900px;box-shadow:0 9px 28px #0005}
+.atlas-reader-caution,.atlas-program-placeholder,.atlas-program-empty,.atlas-program-error{color:#a6bed2;font-size:12px;line-height:1.7}
+.atlas-program-footnote{font:400 10px/1.6 "IBM Plex Mono",monospace;color:#86a8c4;border-top:1px solid #35516b;background:#102338;padding:12px 22px}
+.atlas-mail-install-link{display:block;width:fit-content;max-width:100%;margin:16px 0;padding:13px 18px;border:1px solid #5790b7;border-radius:6px;background:#1b4260;color:#eaf7ff;font:600 12px/1.5 "IBM Plex Mono",monospace;letter-spacing:.03em;text-decoration:none;overflow-wrap:anywhere}
+.atlas-mail-install-link:hover{background:#285b7d}
+.atlas-mail-install-link[aria-disabled="true"]{opacity:.6;pointer-events:none}
+.atlas-admin-panel{border:1px solid #47627b;padding:18px;margin:18px 0 24px;border-radius:9px;background:rgba(22,45,68,.65)}
+.atlas-admin-panel h3{margin:0 0 9px;color:#d9ecfc}
+.atlas-admin-panel p{font-size:12px;line-height:1.6;color:#c1d5e5}
+.atlas-admin-controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.atlas-admin-controls select{flex:1;min-width:200px}
+.atlas-admin-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.atlas-admin-form input,.atlas-admin-form textarea,.atlas-admin-controls select{border:1px solid #567896;border-radius:5px;padding:10px;background:#0e2235;color:#eaf5fe;font:400 13px "Manrope",sans-serif}
+.atlas-admin-form textarea{grid-column:1/-1}
+.atlas-admin-form textarea[name=content]{min-height:130px}
+.atlas-admin-panel button{border:1px solid #7096b5;border-radius:6px;padding:10px 13px;color:#effaff;background:#214662;cursor:pointer;font-size:12px}
+.atlas-admin-panel button:hover{background:#2a5a7a}
+.atlas-admin-files{display:grid;gap:9px;margin:16px 0}
+.atlas-admin-file{border:1px solid #3c617f;padding:12px;border-radius:8px;background:#132b42}
+.atlas-admin-file strong{display:block;font-size:13px;color:#e7f2ff}
+.atlas-admin-file small{color:#98bcd5}
+.atlas-admin-file button{margin:0 6px 6px 0}
+#atlas-admin-message{min-height:1.5em;color:#c5e0f6}
+@media(max-width:650px){.atlas-program-main{grid-template-columns:1fr;grid-template-rows:minmax(125px,35%) minmax(0,1fr);height:calc(100% - 180px)}.atlas-program-sidebar{border-right:0;border-bottom:1px solid #34516d}.atlas-program-reader{padding:14px}.atlas-reader-paper{padding:15px}.atlas-admin-form{grid-template-columns:1fr}.atlas-admin-form textarea{grid-column:1}}

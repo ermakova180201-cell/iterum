@@ -4,7 +4,7 @@
  */
 (() => {
   "use strict";
-  let caseId=null, loadNumber=0, entries=[], loaded=false;
+  let caseId=null, loadNumber=0, entries=[], loaded=false, pendingEraseCase=null;
   const pending=new Set();
   const validKinds=new Set(["mail","document","dossier","attachment","news","theory"]);
   function currentCase(){
@@ -38,7 +38,7 @@
   }
   async function load(selectedCase){
     const n=++loadNumber;
-    caseId=selectedCase||null; entries=[];loaded=false;pending.clear();
+    caseId=selectedCase||null; entries=[];loaded=false;pending.clear();pendingEraseCase=null;
     if(!caseId)return;
     try{
       const data=await request("GET","/api/player/ghost-journal?caseId="+encodeURIComponent(caseId));
@@ -87,6 +87,22 @@
   async function answer(raw,ctx){
     const q=norm(raw);
     if(!ctx?.caseId||ctx.caseId!==currentCase())return null;
+    if(/^подтверждаю очистку памяти$/.test(q)){
+      if(pendingEraseCase!==ctx.caseId)return "Сначала попроси «очисти память привидения», если хочешь удалить историю этого дела.";
+      try{
+        await request("DELETE","/api/player/ghost-journal",{caseId:ctx.caseId,mode:"all"});
+        if(ctx.caseId!==caseId)return "Дело изменилось.";
+        ++loadNumber;
+        entries=[];loaded=true;pendingEraseCase=null;pending.clear();
+        window.iterumGhostEvidenceDialogue?.clear?.();
+        document.dispatchEvent(new CustomEvent("iterum:assistant-memory-erased",{detail:{caseId}}));
+        return "Память привидения для этого дела очищена: история находок и твои сохранённые версии удалены. Сами документы в деле не затронуты.";
+      }catch(error){return "Не удалось очистить память: "+error.message;}
+    }
+    if(/^(?:очисти|удали|сотри) память привидения$/.test(q)){
+      pendingEraseCase=ctx.caseId;
+      return "Ты хочешь удалить всю историю находок и заметки привидения для этого дела. Сами документы останутся. Для подтверждения напиши: «Подтверждаю очистку памяти».";
+    }
     if(/^(?:мои версии|какие у меня версии|что я предполагал|напомни мои версии|что ты помнишь о моих версиях)/.test(q)){
       const theories=entries.filter(x=>x.kind==="theory");
       return theories.length
@@ -125,7 +141,7 @@
     return null;
   }
   function clearSession(){
-    ++loadNumber;caseId=null;entries=[];loaded=false;pending.clear();
+    ++loadNumber;caseId=null;entries=[];loaded=false;pending.clear();pendingEraseCase=null;
     document.dispatchEvent(new CustomEvent("iterum:assistant-memory-loaded",{detail:{caseId:null,entries:[]}}));
   }
   window.iterumGhostMemory={load,answer,snapshot,clearSession,

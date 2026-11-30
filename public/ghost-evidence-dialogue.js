@@ -96,8 +96,8 @@
     records.delete(id);records.set(id,record);
     if(records.size>maxRecords)records.delete(records.keys().next().value);
     latestId=id;
-    // Keep an active conversation focused unless user explicitly asks about another clue.
-    if(!focusId || !records.has(focusId)) focusId=id;
+    // A genuinely opened item becomes the immediate conversational context.
+    focusId=id;
   }
   document.addEventListener("iterum:assistant-evidence-opened", event => add(event.detail));
 
@@ -115,8 +115,10 @@
       .sort((a,b)=>b.n-a.n||a.index-b.index);
     const top=weighted[0];
     if(!top || (top.n<=0&&!fallback))return "";
-    const chosen=top.n>0?top.p:pieces[0];
-    return chosen.length>310?chosen.slice(0,307).replace(/\s+\S*$/,"")+"…":chosen;
+    // Two specific observations are more informative than a boilerplate header.
+    const chosen=weighted.filter(x=>x.n>0).slice(0,2);
+    const passage=chosen.length ? chosen.sort((a,b)=>a.index-b.index).map(x=>x.p).join(" ") : pieces[0];
+    return passage.length>310?passage.slice(0,307).replace(/\s+\S*$/,"")+"…":passage;
   }
   function scoreRecord(record,words) {
     return score(record.title,words)*3 + score(record.meta,words)*2 + score(record.text,words);
@@ -221,11 +223,14 @@
         return interpret(chosen,q);
       }
     }
-    let record=explicit || best[0] || (followup?records.get(focusId):null) || records.get(latestId);
+    const asksLatest=/последн|только что|эту улику|этот документ/.test(q);
+    const latestDocument=[...records.values()].reverse().find(r=>r.kind!=="mail");
+    let record=(asksLatest ? latestDocument : null) || explicit || best[0] ||
+      (followup?records.get(focusId):null) || records.get(latestId);
     if(!record)return "Не вижу этого материала среди уже открытых. Можешь открыть документ и затем задать вопрос по нему.";
     // If asked about a named subject absent from any opened document, don't
     // attach an unrelated source and pretend it answers the question.
-    if(evidenceIntent && !followup && !explicit && !best.length && !/^(что значит|что в последн|объясни последн|расскажи про документ)/.test(q))
+    if(evidenceIntent && !followup && !asksLatest && !explicit && !best.length && !/^(что значит|что в последн|объясни последн|расскажи про документ)/.test(q))
       return "В уже открытых источниках я не нашёл подтверждённых сведений по этому вопросу. Проверь доступные материалы или открой нужный документ — предполагать не буду.";
     focusId=record.id;lastQuestion=q;
     if(/виноват|доказ|причин|можно ли довер|правда ли|это точно/.test(q)) return confirmEvidence(record,q);

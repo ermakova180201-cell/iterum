@@ -21,7 +21,3 @@ body.is-workstation .iterum-assistant-chat .assistant-chat-compose input{font-si
   body.is-workstation .iterum-assistant-chat{width:calc(100% - 24px);max-height:calc(100% - 20px)}
   body.is-workstation .iterum-assistant-chat-body{max-height:min(280px,42vh)}
 }
-
-/* Optional local Qwen: add-on controls; the existing ghost artwork is untouched. */
-.iterum-ghost-ai-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:6px 12px 10px;background:rgba(15,27,43,.96);border-top:1px solid rgba(123,181,225,.13)}
-.iterum-ghost-ai-tools small{width:100%;font:400 10px/1.5 'Manrope',Arial,sans-serif;color:#b8cfe2;overflow-wrap:anywhere}

@@ -5,8 +5,6 @@ on:
     paths:
       - "public/ghost-*.js"
       - "src/ghost-journal.js"
-      - "src/ghost-cloud-ai.mjs"
-      - "wrangler.jsonc"
       - "src/index.js"
       - "public/index.html"
       - "tests/**"

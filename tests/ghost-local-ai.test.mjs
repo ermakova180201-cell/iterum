@@ -66,7 +66,7 @@ test("existing evidence assistant runs before neural small-talk and both have fa
   assert.ok(index>=0 && model>index && fallback>model);
   assert.ok(html.includes('id="ghost-ai-toggle"'));
   assert.ok(html.includes('id="ghost-ai-file"'));
-  assert.ok(html.includes('/ghost-local-ai.js?v=1'));
+  assert.ok(html.includes('/ghost-local-ai.js?v=2'));
   assert.ok(html.includes('window.iterumGhostLocalAI?.clear?.()'));
 });
 
@@ -78,4 +78,8 @@ test("source text and hidden case data are never passed to the language model",(
   assert.ok(!code.includes("iterumGhostMemory?.snapshot"));
   assert.ok(code.includes('max_tokens:105'));
   assert.ok(code.includes("secretLeak.test(text)"));
+  assert.ok(code.includes('const MODULE_URL="/vendor/wllama/index.js"'));
+  assert.ok(code.includes("COMPAT_WASM_URL"));
+  assert.ok(!code.includes("cdn.jsdelivr.net"));
+  assert.ok(code.includes("Причина: "));
 });

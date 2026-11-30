@@ -91,5 +91,9 @@
       (theories?" И "+theories+" "+(theories===1?"твою версию":"твои версии")+".":"")+
       " Продолжим расследование? Могу напомнить, где мы остановились.";
   }
-  window.iterumGhostPersona={decorate,mood,welcome,debug:()=>({caseId,reacted:reacted.size})};
+  window.iterumGhostPersona={
+    decorate,mood,welcome,
+    clear:()=>{caseId=null;lastReaction=0;replyCounter=0;reacted.clear();},
+    debug:()=>({caseId,reacted:reacted.size})
+  };
 })();

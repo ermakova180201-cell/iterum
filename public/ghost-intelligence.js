@@ -36,6 +36,12 @@
     if (!visited["news-window"]) return "Загляни в «Новости»: там могут встретиться имена и события из уже прочитанных писем.";
     if (!visited["search-window"]) return "Если узнал имя и фамилию человека, проверь их в «Поиске данных». Там нужны ОБА поля, не ключевые слова.";
     if (!visited["materials-window"]) return "Открой «Материалы дела». Сравни найденные досье с письмами и публикациями.";
+    const opened=window.iterumGhostEvidenceDialogue?.opened?.()||[];
+    if(opened.length>=2){
+      const last=opened.slice(-2);
+      return "Для следующей проверки сопоставь уже открытые «"+last[0].title+"» и «"+last[1].title+"». Спроси «сравни их» или «составь хронологию». Совпадение дат само по себе ещё не доказывает связь.";
+    }
+    if(opened.length===1)return "Ты открыл «"+opened[0].title+"». Проверь автора, дату и формулировку. Затем поищи независимое подтверждение в другом доступном источнике.";
     if (evidence.lastTitle) return "Вернись к последнему просмотренному материалу «"+evidence.lastTitle+"». Сверь дату и источник с другими уже открытыми материалами.";
     return "Проверь один известный факт по двум независимым источникам. Начни с самой ранней подтверждённой даты.";
   }
@@ -103,11 +109,23 @@
     ]
   };
   function hint(ctx,q) {
-    const topic=/^(?:еще|еще подсказку|следующую подсказку|другую подсказку)$/.test(q)&&hints.topic
+    const topic=/^(?:а )?(?:еще|еще одну|еще подсказку|следующую подсказку|другую подсказку|давай дальше)$/.test(q)&&hints.topic
       ? hints.topic : topicFor(q,ctx.app);
     if(hints.topic!==topic){hints.topic=topic;hints.level=0;}
     hints.level=Math.min(3,hints.level+1);
-    return "Подсказка "+hints.level+"/3. "+banks[topic][hints.level-1]+
+    const opened=window.iterumGhostEvidenceDialogue?.opened?.()||[];
+    let advice=banks[topic][hints.level-1];
+    if((topic==="materials"||topic==="investigation")&&opened.length){
+      if(hints.level===1){
+        advice="Начни с «"+opened[opened.length-1].title+"»: выпиши только то, что действительно утверждает документ, и его дату.";
+      }else if(hints.level===2 && opened.length>=2){
+        const pair=opened.slice(-2);
+        advice="Сопоставь «"+pair[0].title+"» и «"+pair[1].title+"». Отмечай подтверждения и расхождения, но не угадывай мотив.";
+      }else if(hints.level===3){
+        advice="Составь хронологию дат из уже открытых документов. Для этого спроси «хронология». Затем проверь, что означает каждая дата.";
+      }
+    }
+    return "Подсказка "+hints.level+"/3. "+advice+
       (hints.level===3?" Чтобы получить новые намёки, выбери другую тему.":"");
   }
   function navigate(ctx,q){
@@ -131,10 +149,14 @@
       return "Готовую разгадку я не выдаю. Могу подсказать способ проверки уже известных фактов — скажи «дай подсказку».";
     if(/прогресс|где остановились|что я уже изуч|что я уже смотрел|что мы открывали|что я сделал|какие документы я открыл/.test(q))
       return progress(ctx)+" "+step(ctx);
-    if(/^(?:еще|еще подсказку|следующую подсказку|другую подсказку)$/.test(q)&&hints.topic)
+    if(/^(?:а )?(?:еще|еще одну|еще подсказку|следующую подсказку|другую подсказку|давай дальше)$/.test(q)&&hints.topic)
       return hint(ctx,q);
     if(/подсказ|намек|застрял|не могу разобраться|не получается понять/.test(q))
       return hint(ctx,q);
+    // Only the player's opened sources can be used to build a timeline
+    // or locate a precise mention. No hidden-case data or online model.
+    const investigativeAnswer=window.iterumGhostInvestigator?.answer(raw,ctx);
+    if(investigativeAnswer)return investigativeAnswer;
     // Ground answers in text that the player personally opened. The separate
     // dialogue layer cannot access archive materials or hidden case documents.
     const contradictions = window.iterumGhostContradictions?.analyse(raw,ctx);
@@ -146,14 +168,14 @@
     if(/сколько (еще )?писем|непрочитанн|есть ли письма/.test(q))
       return ctx.caseId ? "В текущем деле "+ctx.unread+" непрочитанных "+singular(ctx.unread,"писем","писем","писем")+". "+step(ctx) : "Сначала выбери дело.";
     if(/что умеешь|что можешь/.test(q))
-      return "Могу обсуждать текст уже открытых документов, сравнивать две улики, помнить предмет разговора, открыть раздел, напомнить прогресс и дать три уровня подсказок. Я не читаю скрытые материалы и не знаю заранее разгадку.";
+      return "Могу находить упоминания в открытых материалах, строить хронологию их дат, сравнивать две улики, помнить разговор, открывать разделы, напоминать прогресс и давать три уровня подсказок. Скрытые материалы мне недоступны.";
     if(/где я|какой раздел|что открыто/.test(q))
       return (names[ctx.app]?"Открыто приложение «"+names[ctx.app]+"». ":"Ты на рабочем столе. ")+step(ctx);
     if(/не (могу )?(найти|получается найти)|поиск не работает|ничего не находит/.test(q))
       return "Для «Поиска данных» нужны точные имя и фамилия в отдельных полях. По номеру, одному слову или только фамилии досье не найдётся.";
     if(/проверь (мою )?верси|я думаю что|мне кажется что|я подозреваю|моя теория/.test(q))
       return "Сформулируй проверку: какая открытая улика поддерживает твою версию, какая ей противоречит и что могло бы её опровергнуть? Я не выдумываю содержание документов и не знаю ответа заранее. "+step(ctx);
-    if(/хронолог|в какой последовательност|даты событий/.test(q))
+    if(/в какой последовательност|даты событий/.test(q))
       return "Составь временную линию: отдельно запиши дату события, дату документа и дату публикации. В случае несоответствий проверь первичный источник.";
     if(/почт|письм/.test(q))return "В «Почте» "+(ctx.unread>0?"есть непрочитанные сообщения ("+ctx.unread+"). ":"пока нет непрочитанных доступных сообщений. ")+"Проверь отправителя, дату и вложения.";
     if(/искать|поиск данных|досье|фамил/.test(q))return "«Поиск данных» ищет людей только по имени и фамилии — по одному ключевому слову он не работает.";
@@ -169,7 +191,7 @@
     const row=document.createElement("div");
     row.className="iterum-assistant-quick-actions";
     row.setAttribute("aria-label","Быстрые вопросы помощнику");
-    for(const [label,query] of [["Что дальше?","что дальше"],["Подсказка","дай подсказку"],["Обсудить улику","расскажи о последнем документе"],["Мой прогресс","мой прогресс"],["Мои версии","мои версии"]]){
+    for(const [label,query] of [["Что дальше?","что дальше"],["Подсказка","дай подсказку"],["Обсудить улику","расскажи о последнем документе"],["Хронология","хронология"],["Мой прогресс","мой прогресс"],["Мои версии","мои версии"]]){
       const button=document.createElement("button");
       button.type="button";button.textContent=label;
       button.addEventListener("click",()=>{input.value=query;compose.requestSubmit();});

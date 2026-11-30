@@ -115,12 +115,16 @@
       return hint(ctx,q);
     if(/подсказ|намек|застрял|не могу разобраться|не получается понять/.test(q))
       return hint(ctx,q);
+    // Ground answers in text that the player personally opened. The separate
+    // dialogue layer cannot access archive materials or hidden case documents.
+    const evidenceAnswer = window.iterumGhostEvidenceDialogue?.respond(raw,ctx);
+    if(evidenceAnswer) return evidenceAnswer;
     if(/что дальше|с чего начать|следующий шаг|куда идти|куда смотреть|как продолжить|что делать/.test(q))
       return step(ctx);
     if(/сколько (еще )?писем|непрочитанн|есть ли письма/.test(q))
       return ctx.caseId ? "В текущем деле "+ctx.unread+" непрочитанных "+singular(ctx.unread,"писем","писем","писем")+". "+step(ctx) : "Сначала выбери дело.";
     if(/что умеешь|что можешь/.test(q))
-      return "Могу открыть раздел, напомнить реально открытые материалы в этой сессии, учесть непрочитанную почту и дать три уровня осторожных подсказок. Скрытых документов и готовой разгадки я не знаю.";
+      return "Могу обсуждать текст уже открытых документов, сравнивать две улики, помнить предмет разговора, открыть раздел, напомнить прогресс и дать три уровня подсказок. Я не читаю скрытые материалы и не знаю заранее разгадку.";
     if(/где я|какой раздел|что открыто/.test(q))
       return (names[ctx.app]?"Открыто приложение «"+names[ctx.app]+"». ":"Ты на рабочем столе. ")+step(ctx);
     if(/не (могу )?(найти|получается найти)|поиск не работает|ничего не находит/.test(q))
@@ -143,7 +147,7 @@
     const row=document.createElement("div");
     row.className="iterum-assistant-quick-actions";
     row.setAttribute("aria-label","Быстрые вопросы помощнику");
-    for(const [label,query] of [["Что дальше?","что дальше"],["Подсказка","дай подсказку"],["Мой прогресс","мой прогресс"]]){
+    for(const [label,query] of [["Что дальше?","что дальше"],["Подсказка","дай подсказку"],["Обсудить улику","расскажи о последнем документе"],["Мой прогресс","мой прогресс"]]){
       const button=document.createElement("button");
       button.type="button";button.textContent=label;
       button.addEventListener("click",()=>{input.value=query;compose.requestSubmit();});

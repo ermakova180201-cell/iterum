@@ -154,7 +154,9 @@
           if (typeof window.iterumOpenDossierDocument === "function") {
             window.iterumOpenDossierDocument({ file, url, title: labelText });
           } else {
-            window.open(url, "_blank", "noopener");
+            // Viewer script may still be loading; do not navigate away from the dossier.
+            const message = node("p", "iterum-dossier-files-error", "Окно просмотра пока недоступно. Обновите страницу и попробуйте снова.");
+            row.insertAdjacentElement("afterend", message);
           }
         });
         row.append(button);

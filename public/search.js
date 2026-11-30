@@ -107,6 +107,9 @@
       if (!response.ok) throw Error(data.error || "Не удалось сохранить досье.");
       if (getCaseId() !== caseId) return;
       notice.textContent = "СОХРАНЕНО В «МАТЕРИАЛАХ ДЕЛА»";
+      document.dispatchEvent(new CustomEvent("iterum:assistant-evidence-opened", {
+        detail: { caseId, kind: "dossier", id: person.id, title: person.title || person.full_name || "Досье" }
+      }));
       const area = notice.closest("article")?.querySelector(".dossier-attachment-area");
       if (area && typeof window.iterumRenderDossierFiles === "function") window.iterumRenderDossierFiles(person.id, area);
       // Keep the existing Materials app in sync without reloading the entire

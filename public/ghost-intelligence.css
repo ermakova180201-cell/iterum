@@ -1,3 +1,23 @@
 .iterum-assistant-quick-actions{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px 9px;background:rgba(15,27,43,.96)}
 .iterum-assistant-quick-actions button{cursor:pointer;border:1px solid rgba(123,181,225,.42);background:rgba(52,88,119,.24);border-radius:8px;padding:7px 10px;color:#dcebf7;font:600 11px/1.2 'Manrope',Arial,sans-serif}
 .iterum-assistant-quick-actions button:hover,.iterum-assistant-quick-actions button:focus-visible{background:rgba(71,122,166,.4);border-color:#9bd5ff;outline-offset:2px}
+/* Readable source comparisons in the existing draggable ghost chat. */
+body.is-workstation .iterum-assistant-chat{
+  width:min(440px,calc(100% - 24px));
+  max-height:min(640px,calc(100% - 16px));
+}
+body.is-workstation .iterum-assistant-chat-body{
+  min-height:135px;
+  max-height:min(350px,48vh);
+}
+body.is-workstation .iterum-assistant-chat .assistant-bubble{
+  font-size:12px;
+  line-height:1.6;
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+}
+body.is-workstation .iterum-assistant-chat .assistant-chat-compose input{font-size:12px}
+@media (max-width:650px){
+  body.is-workstation .iterum-assistant-chat{width:calc(100% - 24px);max-height:calc(100% - 20px)}
+  body.is-workstation .iterum-assistant-chat-body{max-height:min(280px,42vh)}
+}

@@ -212,9 +212,14 @@
     const size=records.size;
     const questions=/^(?:расскажи|объясни|поясни|что (?:ты )?знаешь|что (?:там )?(?:написано|говорится|указано)|что в|а в|про что|о чем|когда|какая дата|кто |где |какие |сколько|что значит|что это значит|почему|это точно|это доказывает|доказывает ли|можно ли|правда ли|связаны ли|сравни|сопоставь|сравнение|какая связь|что общего|найди|что известно|напомни|а что|а как|и что|перечисли|какие улики)/u.test(q);
     const compareIntent=/сравни|сопостав|различ|отлич|что общего|связаны ли|какая связь|между (ними|документами)|а в другом|с другим/.test(q);
-    const evidenceIntent=/документ|улики|улика|досье|письм|заключен|штраф|постановлен|ремонт|автосервис|тормоз|скорост|диагност|выписк|машин|автомоб|сколько|дата|дтп|авари|романов|илья|вер[аыу]|андр[ею]|atlas|атлас|свидетел|отчет|отчет|показан|протокол|материал/.test(q);
+    const evidenceIntent=/документ|улики|улика|досье|письм|заключен|штраф|постановлен|ремонт|автосервис|тормоз|скорост|диагност|выписк|машин|автомоб|дтп|авари|романов|илья|вер[аыу]|андр[ею]|atlas|атлас|свидетел|отчет|показан|протокол|материал|стать[еяию]|публикац/.test(q);
     const followup=/^(а что|а в|а это|а как|а почему|почему|это точно|это доказывает|доказывает ли|что значит|объясни|поясни|и что|что там)/.test(q);
-    if(!questions&&!compareIntent&&!evidenceIntent) return null;
+    // Do not mistake unrelated small talk ("сколько тебе лет?", "почему
+    // грустишь?") for a question about the current evidence.
+    const shortFollowup=/^(?:а )?(?:какая дата|когда это было|когда это произошло|что это значит|что там|а что|а как|а почему|почему|это точно|это доказывает|и что)[?!. ]*$/.test(q);
+    const explicitDocument=/последн(?:ий|ем|юю)|только что открыт|этом документе|этой улике/.test(q);
+    if(!evidenceIntent&&!compareIntent&&!explicitDocument&&!(shortFollowup&&focusId))return null;
+    if(!questions&&!compareIntent&&!evidenceIntent&&!shortFollowup&&!explicitDocument)return null;
     if(/кто виноват|кто (на самом деле )?(убил|устроил)|дай (готовый )?ответ|раскрой разгадк/.test(q))
       return "Готовой разгадки я не раскрываю. Могу помочь проверить твою версию на основании уже открытых документов.";
     if(!size) return "Мы пока не открыли ни одной улики с доступным текстом. Сначала изучи письмо, документ или досье, затем спроси меня о нём.";
@@ -230,7 +235,7 @@
       if(pair.length!==2){
         if(best.length>=2)pair=best;
         else if(explicit && focusId && explicit.id!==focusId && records.has(focusId))pair=[records.get(focusId),explicit];
-        else if(records.size>=2 && /с другим|в другом/.test(q))
+        else if(records.size>=2 && /с другим|в другом|сравни (их|эти|документы)|сопоставь (их|два)/.test(q))
           pair=[...records.values()].slice(-2);
       }
       if(pair.length!==2) return "Для сравнения нужны два открытых источника. Сейчас у меня есть "+records.size+". Открой ещё один или назови два документа, которые хочешь сопоставить.";
@@ -249,9 +254,10 @@
       }
     }
     const asksLatest=/последн|только что|эту улику|этот документ/.test(q);
+    const contextual=shortFollowup && !evidenceIntent && focusId && records.has(focusId);
     const latestDocument=[...records.values()].reverse().find(r=>r.kind!=="mail");
-    let record=(asksLatest ? latestDocument : null) || explicit || best[0] ||
-      (followup?records.get(focusId):null) || records.get(latestId);
+    let record=(asksLatest ? latestDocument : null) || (contextual?records.get(focusId):null) ||
+      explicit || best[0] || (followup?records.get(focusId):null) || records.get(latestId);
     if(!record)return "Не вижу этого материала среди уже открытых. Можешь открыть документ и затем задать вопрос по нему.";
     // If asked about a named subject absent from any opened document, don't
     // attach an unrelated source and pretend it answers the question.

@@ -178,5 +178,9 @@
     compose.before(row);
   }
   addActions();
-  window.iterumGhostBrain={answer,step,progress,debugCounts:()=>({mail:evidence.mail.size,documents:evidence.documents.size,dossiers:evidence.dossiers.size})};
+  window.iterumGhostBrain={
+    answer,step,progress,
+    clear:()=>{evidence.caseId=null; evidence.mail.clear(); evidence.documents.clear(); evidence.dossiers.clear(); evidence.lastTitle="";evidence.lastKind="";hints.topic=null;hints.level=0;},
+    debugCounts:()=>({mail:evidence.mail.size,documents:evidence.documents.size,dossiers:evidence.dossiers.size})
+  };
 })();

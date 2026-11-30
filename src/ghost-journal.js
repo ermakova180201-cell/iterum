@@ -29,7 +29,9 @@ async function allowed(env,user,caseId,kind,refId,options){
     if(!r||(kind==="mail")!==(r.material_type==="email"))return null;
     if(!admin){
       if(r.is_published!==1||r.status!=="active")return null;
-      if(r.delivery_mode==="triggered"){
+      // Match /api/player/archive: only automatic materials or a
+      // confirmed per-player unlock may appear in the ghost journal.
+      if(r.delivery_mode!=="automatic"){
         const unlocked=await env.DB.prepare(
           "SELECT 1 FROM material_unlocks WHERE user_id=? AND material_id=? "+
           "AND unlocked_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')"

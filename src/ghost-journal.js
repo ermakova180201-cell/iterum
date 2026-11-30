@@ -18,7 +18,7 @@ async function ensureTable(env){
 }
 async function allowed(env,user,caseId,kind,refId,options){
   const admin=user.email.toLowerCase()===options.adminEmail;
-  if(kind==="news") return /^news:[0-9]{1,2}$/.test(refId)?{title:"Публикация городской хроники"}:null;
+  if(kind==="news") return refId==="news:0"?{title:"Выставка детских рисунков «Мир глазами детей»"}:null;
   if(kind==="mail"||kind==="document"){
     if(!/^[a-f0-9]{32}$/.test(refId))return null;
     const r=await env.DB.prepare(

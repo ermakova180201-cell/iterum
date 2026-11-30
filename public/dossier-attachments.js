@@ -135,44 +135,30 @@
       }
       for (const file of files) {
         const url = "/api/dossier-files/" + encodeURIComponent(file.id);
-        const details = node("details", "iterum-dossier-file");
-        const summary = node("summary", "iterum-dossier-file-summary");
+        const row = node("div", "iterum-dossier-file");
+        const button = node("button", "iterum-dossier-file-summary iterum-dossier-file-button");
+        button.type = "button";
+        const isIlyaRuling = file.content_type === "application/pdf" &&
+          /28525021700000000471/.test(String(file.file_name || ""));
+        const labelText = isIlyaRuling ?
+          "Постановление о превышении скорости · 17.02.2025" : file.file_name;
+        button.setAttribute("aria-label", "Открыть документ: " + labelText);
         const fileIcon = node("span", "iterum-dossier-file-icon");
         fileIcon.append(icon(file.content_type?.startsWith("image/") ? "image" : "file"));
-        summary.append(fileIcon);
-        const label = node("span", "iterum-dossier-file-name", file.file_name);
-        summary.append(label);
+        button.append(fileIcon, node("span", "iterum-dossier-file-name", labelText));
         const view = node("span", "iterum-dossier-file-view");
         view.append(icon("eye"));
         view.setAttribute("aria-hidden", "true");
-        summary.append(view);
-        details.append(summary);
-        const preview = node("div", "iterum-dossier-file-preview");
-        const link = node("a", "iterum-dossier-file-open", "ОТКРЫТЬ В ОТДЕЛЬНОМ ОКНЕ");
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener";
-        preview.append(link);
-        details.append(preview);
-        let loaded = false;
-        details.addEventListener("toggle", () => {
-          if (!details.open || loaded) return;
-          loaded = true;
-          if (file.content_type?.startsWith("image/")) {
-            const img = node("img", "iterum-dossier-file-image");
-            img.alt = file.file_name;
-            img.src = url;
-            img.loading = "lazy";
-            preview.prepend(img);
-          } else if (file.content_type === "application/pdf") {
-            const pdf = node("iframe", "iterum-dossier-file-pdf");
-            pdf.title = file.file_name;
-            pdf.src = url;
-            pdf.loading = "lazy";
-            preview.prepend(pdf);
+        button.append(view);
+        button.addEventListener("click", () => {
+          if (typeof window.iterumOpenDossierDocument === "function") {
+            window.iterumOpenDossierDocument({ file, url, title: labelText });
+          } else {
+            window.open(url, "_blank", "noopener");
           }
         });
-        target.append(details);
+        row.append(button);
+        target.append(row);
       }
     } catch (error) {
       if (target.isConnected) {

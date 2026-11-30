@@ -303,9 +303,9 @@
   setupNewsDiscussButtons();
   window.iterumGhostEvidenceDialogue={
     respond,
-    opened:()=>[...records.values()].filter(r=>!!r.text).map(r=>({
+    opened:()=>activeCase && activeCase===window.iterumSelectedCaseId?.() ? [...records.values()].filter(r=>!!r.text).map(r=>({
       id:r.id,kind:r.kind,title:r.title,text:r.text,meta:r.meta,date:r.date
-    })),
+    })) : [],
     clear:()=>resetCase(null),
     debug:()=>({caseId:activeCase,ids:[...records.keys()],focusId,amount:records.size})
   };

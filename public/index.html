@@ -801,11 +801,12 @@
   <footer>
     <span>ITERUM © 2026</span>
   </footer>
-  <script src="/dossier-lightbox.js?v=2"></script>
+  <script src="/dossier-lightbox.js?v=3"></script>
   <script src="/dossier-attachments.js?v=modal-2"></script>
-  <script src="/materials.js?v=ghost-1"></script>
-  <script src="/search.js?v=ghost-1"></script>
-  <script src="/ghost-intelligence.js?v=1"></script>
+  <script src="/materials.js?v=ghost-2"></script>
+  <script src="/search.js?v=ghost-2"></script>
+  <script src="/ghost-evidence-dialogue.js?v=1"></script>
+  <script src="/ghost-intelligence.js?v=2"></script>
   <script>
     const authPanel = document.querySelector(".auth-panel");
     const authForm = document.getElementById("auth-form");
@@ -1409,8 +1410,15 @@
               }
             }
           }
+          // Mail text is shared with the ghost only after the player opens it.
           document.dispatchEvent(new CustomEvent("iterum:assistant-evidence-opened", {
-            detail: {caseId: currentCaseId, kind:"mail", id:item.id, title:item.title || "Письмо"}
+            detail: {
+              caseId: currentCaseId, kind: "mail", id: item.id,
+              title: item.title || "Письмо", text: item.content || "",
+              date: item.sent_at || item.created_at || "",
+              meta: ["Отправитель: " + (item.sender_name || "неизвестен"),
+                item.sender_address || ""].filter(Boolean).join("; ")
+            }
           }));
           renderMailClient();
         }

@@ -807,8 +807,10 @@
   <script src="/materials.js?v=ghost-2"></script>
   <script src="/search.js?v=ghost-2"></script>
   <script src="/ghost-persistent-memory.js?v=1"></script>
-  <script src="/ghost-evidence-dialogue.js?v=3"></script>
-  <script src="/ghost-intelligence.js?v=2"></script>
+  <script src="/ghost-evidence-dialogue.js?v=4"></script>
+  <script src="/ghost-contradictions.js?v=1"></script>
+  <script src="/ghost-personality.js?v=1"></script>
+  <script src="/ghost-intelligence.js?v=3"></script>
   <script>
     const authPanel = document.querySelector(".auth-panel");
     const authForm = document.getElementById("auth-form");
@@ -1710,6 +1712,11 @@
       if (phrase) assistantGhostMessage.textContent = phrase;
       assistantGhost.setAttribute("aria-label", "Системный помощник ITERUM: " + mood);
     }
+    document.addEventListener("iterum:ghost-personality", event => {
+      const d=event.detail||{};
+      if(d.caseId!==currentCaseId || !assistantChat.hidden || document.hidden)return;
+      setAssistantMood(d.mood||"curious",d.phrase||"Любопытно…");
+    });
     function recordAssistantAction(action, detail) {
       assistantMemory.lastAction = action;
       assistantMemory.lastActionAt = Date.now();
@@ -1811,6 +1818,8 @@
     }
     function assistantWelcomeLine() {
       const app = getAssistantCurrentApp();
+      const returning=window.iterumGhostPersona?.welcome(currentCaseId);
+      if(returning && !assistantGhost.classList.contains("is-sleeping"))return returning;
       const appNames = {"mail-window":"почту","search-window":"поиск данных","materials-window":"материалы дела","news-window":"новости","help-window":"раздел помощи"};
       if (assistantGhost.classList.contains("is-sleeping")) return "А-а! Ты меня разбудил. Я не спал, я… экономил призрачную энергию. Что случилось?";
       if (Math.random() < 0.18) return "О! Ты вернулся. Я тут совершенно случайно ничего не натворил. Пока.";
@@ -2076,8 +2085,13 @@
       const memoryAnswer = await window.iterumGhostMemory?.answer(message,snapshot);
       if (snapshot.caseId !== currentCaseId) return;
       const answer = memoryAnswer || brain?.answer(message, snapshot) || answerAssistantQuestion(message);
-      const mood = /спасибо|привет|пока/.test(message.toLowerCase()) ? "happy" : /подсказ|что дальше|верси|провер|дум|сложно|трудно|устал|запутал/.test(message.toLowerCase()) ? "thinking" : /винов|страшно|ошибк|не работает/.test(message.toLowerCase()) ? "surprised" : /интерес|кто ты|что умеешь/.test(message.toLowerCase()) ? "curious" : "calm";
-      assistantSay(answer, mood, message);
+      const mood = window.iterumGhostPersona?.mood(message,answer) ||
+        (/спасибо|привет|пока/.test(message.toLowerCase()) ? "happy" :
+        /подсказ|что дальше|верси|провер|дум|сложно|трудно|устал|запутал/.test(message.toLowerCase()) ? "thinking" :
+        /винов|страшно|ошибк|не работает/.test(message.toLowerCase()) ? "surprised" :
+        /интерес|кто ты|что умеешь/.test(message.toLowerCase()) ? "curious" : "calm");
+      const reply=window.iterumGhostPersona?.decorate(answer,message) || answer;
+      assistantSay(reply, mood, message);
     });
     document.addEventListener("click", event => {
       const app = event.target.closest("[data-open-window]");

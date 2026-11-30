@@ -5,7 +5,8 @@
   "description": "ITERUM investigation archive",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "test": "node --test tests/ghost-smoke.test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

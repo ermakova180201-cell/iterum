@@ -73,10 +73,19 @@
         const amount = Math.max(1, Math.ceil((file.file_size || 0) / 1024));
         name.append(element("small", "", amount + " КБ · " + (file.is_published === 1 ? "ВИДНО ИГРОКУ" : "ЧЕРНОВИК")));
         const controls = element("div", "dossier-file-admin-actions");
-        const link = element("a", "", "Просмотреть");
-        link.href = "/api/dossier-files/" + encodeURIComponent(file.id);
-        link.target = "_blank";
-        link.rel = "noopener";
+        const link = element("button", "", "Просмотреть");
+        link.type = "button";
+        link.addEventListener("click", () => {
+          if (typeof window.iterumOpenDossierDocument === "function") {
+            window.iterumOpenDossierDocument({
+              file,
+              url: "/api/dossier-files/" + encodeURIComponent(file.id),
+              title: file.file_name
+            });
+          } else {
+            attachmentNote("Окно просмотра недоступно. Обновите страницу.", true);
+          }
+        });
         const toggle = element("button", "", file.is_published === 1 ? "Скрыть" : "Опубликовать");
         toggle.type = "button";
         toggle.addEventListener("click", async () => {

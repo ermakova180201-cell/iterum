@@ -93,18 +93,24 @@
     if(caseId!==window.iterumSelectedCaseId?.())return;
     if(icon && !icon.hidden)icon.click();
   }
-  async function sendAdminTestLetter(caseId){
-    if(!caseId || document.getElementById("admin-panel")?.hidden!==false ||
-      adminPreviewSentFor.has(caseId))return;
+  async function sendAdminTestLetter(caseId,{manual=false}={}){
+    if(!caseId || document.getElementById("admin-panel")?.hidden!==false){
+      if(manual)throw Error("Войди под администраторским аккаунтом и выбери дело.");
+      return null;
+    }
+    if(!manual&&adminPreviewSentFor.has(caseId))return null;
     adminPreviewSentFor.add(caseId);
     try{
       const data=await api("/api/admin/atlas/test-letter",jsonOptions("POST",{caseId}));
-      if(data.created && window.iterumSelectedCaseId?.()===caseId){
+      if(window.iterumSelectedCaseId?.()===caseId){
         document.dispatchEvent(new CustomEvent("iterum:admin-atlas-test-letter",{detail:{caseId}}));
       }
+      return data;
     }catch(error){
       adminPreviewSentFor.delete(caseId);
-      console.warn("ITERUM: не удалось подготовить тестовое письмо",String(error?.message||"").slice(0,100));
+      if(manual)throw error;
+      console.warn("ITERUM: не удалось подготовить тестовое письмо",String(error?.message||"").slice(0,160));
+      return null;
     }
   }
   document.addEventListener("iterum:case-selected",event=>{
@@ -126,7 +132,11 @@
       adminCase.append(option);
     }
     adminCase.value=[...adminCase.options].some(o=>o.value===previous)?previous:"";
-    if(!adminCase.value && adminCase.options.length===2)adminCase.selectedIndex=1;
+    if(!adminCase.value){
+      const current=window.iterumSelectedCaseId?.();
+      if([...adminCase.options].some(o=>o.value===current))adminCase.value=current;
+      else if(adminCase.options.length===2)adminCase.selectedIndex=1;
+    }
     adminLoaded=true;
   }
   async function loadAdminFiles(){
@@ -174,6 +184,31 @@
       adminForm.reset();message("Запись сохранена как черновик, игрокам она пока недоступна.");
       await loadAdminFiles();
     }catch(error){message(error.message);}
+  });
+  document.getElementById("atlas-admin-send-test")?.addEventListener("click",async event=>{
+    const control=event.currentTarget;
+    if(!control||control.disabled)return;
+    control.disabled=true;
+    message("Создаём тестовое письмо только для твоего аккаунта…");
+    try{
+      if(!adminLoaded)await loadAdminCases();
+      const caseId=adminCase.value;
+      if(!caseId)throw Error("Выбери дело в поле выше и нажми кнопку снова.");
+      const result=await sendAdminTestLetter(caseId,{manual:true});
+      if(!result?.ok)throw Error("Не удалось создать письмо.");
+      if(caseId===window.iterumSelectedCaseId?.()){
+        message(result.created
+          ?"Тестовое письмо создано. Открой «Почту» в этом деле — там появится «Доступ к архиву ATLAS»."
+          :"Тестовое письмо уже существует. Открой «Почту» в выбранном деле.");
+      }else{
+        message("Тестовое письмо готово. Перейди в дело и открой «Почту» — оно доступно только администратору.");
+      }
+    }catch(error){
+      message("Ошибка отправки: "+(error?.message||"Нет связи с сервером.")+
+        " Убедись, что новая версия сайта опубликована.");
+    }finally{
+      control.disabled=false;
+    }
   });
   document.getElementById("atlas-admin-draft")?.addEventListener("click",async()=>{
     if(!adminLoaded){try{await loadAdminCases();}catch(error){message(error.message);return;}}

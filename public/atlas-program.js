@@ -138,7 +138,17 @@
     installSession=null;
     if(setupOverlay)setupOverlay.hidden=true;
     const target=session?.returnFocus;
-    if(target?.isConnected && typeof target.focus==="function")target.focus();
+    // After launching from a letter the mail window has closed. Avoid
+    // moving keyboard focus back into that hidden application.
+    if(target?.isConnected && !target.closest?.("[hidden]") && typeof target.focus==="function"){
+      target.focus();
+    }else{
+      const desktop=document.querySelector(".desktop-area");
+      if(desktop && typeof desktop.focus==="function"){
+        if(!desktop.hasAttribute("tabindex"))desktop.setAttribute("tabindex","-1");
+        desktop.focus();
+      }
+    }
   }
   function resetInstallDialog(){
     setupOverlay.hidden=false;
@@ -153,10 +163,28 @@
       detail:"Проверяем среду и разрешения доступа…",log:"[INIT] Запуск мастера установки…"});
     setupOverlay.focus();
   }
+  function closeMailBeforeInstalling(){
+    const mail=document.getElementById("mail-window");
+    if(!mail||mail.hidden)return;
+    // Use the workstation's existing close action: it also clears the
+    // selected desktop shortcut and the running-app taskbar entry.
+    const close=mail.querySelector('[data-close-window="mail-window"]');
+    if(close)close.click();
+    else{
+      mail.hidden=true;
+      document.querySelectorAll('[data-open-window="mail-window"]').forEach(shortcut=>{
+        shortcut.classList.remove("is-selected");
+      });
+      document.getElementById("taskbar-running-apps")?.replaceChildren();
+    }
+  }
   async function installFromMail(caseId,letterId){
     if(!caseId||caseId!==window.iterumSelectedCaseId?.())throw Error("Сначала выбери дело.");
     if(!setupOverlay||!window.iterumAtlasInstallFlow)
       throw Error("Компонент установки не загрузился. Обнови страницу.");
+    // Close the mail window before showing the installation wizard, even
+    // when the application is already installed and will open directly.
+    closeMailBeforeInstalling();
     if(installSession?.state==="pending"){
       if(installSession.caseId===caseId && installSession.letterId===letterId)
         return installSession.promise;

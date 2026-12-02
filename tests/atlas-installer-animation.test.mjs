@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {dirname,join} from "node:path";
 import {fileURLToPath} from "node:url";
-import {runInNewContext} from "node:vm";
+import {runInNewContext,Script} from "node:vm";
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const read=path=>readFileSync(join(root,path),"utf8");
@@ -107,4 +107,10 @@ test("UI displays actual percent, log, error/retry and launch controls",()=>{
   assert.match(client,/setupOverlay\.dataset\.state="complete"/);
   assert.match(client,/closeInstallDialog\(\{force:true\}\)/);
   assert.doesNotMatch(client,/https?:\/\/|\.exe|\.gguf/);
+});
+
+
+test("installer and archive frontend JavaScript parse without errors",()=>{
+  assert.doesNotThrow(()=>new Script(read("public/atlas-install-flow.js")));
+  assert.doesNotThrow(()=>new Script(read("public/atlas-program.js")));
 });

@@ -11,7 +11,20 @@
   const adminMessage=document.getElementById("atlas-admin-message");
   const adminFiles=document.getElementById("atlas-admin-files");
   const adminForm=document.getElementById("atlas-admin-form");
+  const setupOverlay=document.getElementById("atlas-install-overlay");
+  const setupStage=document.getElementById("atlas-install-stage");
+  const setupPercent=document.getElementById("atlas-install-percent");
+  const setupProgress=document.getElementById("atlas-install-progress");
+  const setupFill=document.getElementById("atlas-install-progress-fill");
+  const setupDetail=document.getElementById("atlas-install-detail");
+  const setupConsoleState=document.getElementById("atlas-install-console-state");
+  const setupLog=document.getElementById("atlas-install-log");
+  const setupFooterStatus=document.getElementById("atlas-install-footer-status");
+  const setupDismiss=document.getElementById("atlas-install-dismiss");
+  const setupRetry=document.getElementById("atlas-install-retry");
+  const setupLaunch=document.getElementById("atlas-install-launch");
   let activeCase=null,requestVersion=0,adminLoaded=false;
+  let installSession=null;
   const adminPreviewSentFor=new Set();
   const message=text=>{if(adminMessage)adminMessage.textContent=text;};
   const text=(tag,content,className="")=>{
@@ -85,14 +98,162 @@
       if(caseId===activeCase)list.replaceChildren(text("p",error.message,"atlas-program-error"));
     }
   }
+  function appendInstallLog(line){
+    if(!setupLog)return;
+    const entry=text("div",line);
+    setupLog.append(entry);
+    while(setupLog.children.length>7)setupLog.firstElementChild.remove();
+    setupLog.scrollTop=setupLog.scrollHeight;
+  }
+  function updateInstallStep(step){
+    const percent=Math.max(0,Math.min(100,Number(step.progress)||0));
+    setupStage.textContent=step.label;
+    setupDetail.textContent=step.detail;
+    setupPercent.textContent=percent+"%";
+    setupFill.style.width=percent+"%";
+    setupProgress.setAttribute("aria-valuenow",String(percent));
+    if(step.log)appendInstallLog(step.log);
+  }
+  function installDelay(ms,signal){
+    return new Promise((resolve,reject)=>{
+      if(signal?.aborted)return reject(Object.assign(new Error("Установка прервана."),{name:"AbortError"}));
+      let timer=null;
+      function done(){
+        signal?.removeEventListener("abort",abort);
+        resolve();
+      }
+      function abort(){
+        window.clearTimeout(timer);
+        signal?.removeEventListener("abort",abort);
+        reject(Object.assign(new Error("Установка прервана."),{name:"AbortError"}));
+      }
+      timer=window.setTimeout(done,ms);
+      signal?.addEventListener("abort",abort,{once:true});
+    });
+  }
+  function closeInstallDialog({force=false}={}){
+    const session=installSession;
+    if(session?.state==="pending"&&!force)return;
+    if(session?.state==="pending")session.controller.abort();
+    installSession=null;
+    if(setupOverlay)setupOverlay.hidden=true;
+    const target=session?.returnFocus;
+    if(target?.isConnected && typeof target.focus==="function")target.focus();
+  }
+  function resetInstallDialog(){
+    setupOverlay.hidden=false;
+    setupOverlay.dataset.state="installing";
+    setupDismiss.hidden=true;
+    setupRetry.hidden=true;
+    setupLaunch.hidden=true;
+    setupConsoleState.textContent="СЕАНС АКТИВЕН";
+    setupFooterStatus.textContent="Не закрывайте вкладку во время установки";
+    setupLog.replaceChildren();
+    updateInstallStep({progress:0,label:"Подготовка установки",
+      detail:"Проверяем среду и разрешения доступа…",log:"[INIT] Запуск мастера установки…"});
+    setupOverlay.focus();
+  }
   async function installFromMail(caseId,letterId){
     if(!caseId||caseId!==window.iterumSelectedCaseId?.())throw Error("Сначала выбери дело.");
-    const result=await api("/api/player/atlas/install",jsonOptions("POST",{caseId,letterId}));
-    if(!result.installed)throw Error("Не удалось установить просмотрщик.");
-    await refresh(caseId);
-    if(caseId!==window.iterumSelectedCaseId?.())return;
-    if(icon && !icon.hidden)icon.click();
+    if(!setupOverlay||!window.iterumAtlasInstallFlow)
+      throw Error("Компонент установки не загрузился. Обнови страницу.");
+    if(installSession?.state==="pending"){
+      if(installSession.caseId===caseId && installSession.letterId===letterId)
+        return installSession.promise;
+      throw Error("Другая установка уже выполняется.");
+    }
+    // Returning players open the already installed app without repeating the wizard.
+    if(icon&&!icon.hidden){
+      if(setupOverlay.hidden)icon.click();
+      return {installed:true,alreadyInstalled:true};
+    }
+    const previous=installSession?.returnFocus;
+    if(installSession)installSession.controller.abort();
+    const session={caseId,letterId,returnFocus:previous||document.activeElement,
+      controller:new AbortController(),state:"pending",promise:null};
+    installSession=session;
+    resetInstallDialog();
+    session.promise=(async()=>{
+      try{
+        const result=await window.iterumAtlasInstallFlow.run({
+          signal:session.controller.signal,
+          sleep:installDelay,
+          update:step=>{
+            if(installSession===session && window.iterumSelectedCaseId?.()===caseId)updateInstallStep(step);
+          },
+          install:async()=>{
+            const response=await api("/api/player/atlas/install",{
+              ...jsonOptions("POST",{caseId,letterId}),
+              signal:session.controller.signal
+            });
+            if(!response.installed)throw Error("Сервер отклонил установку.");
+            // A second independent read verifies that access actually persists
+            // before the progress bar is allowed to reach 100%.
+            const status=await api("/api/player/atlas/status?caseId="+encodeURIComponent(caseId),{
+              signal:session.controller.signal
+            });
+            if(!status.installed)throw Error("Сервер не подтвердил доступ к архиву.");
+            return response;
+          }
+        });
+        if(installSession!==session || window.iterumSelectedCaseId?.()!==caseId)
+          throw Object.assign(new Error("Дело изменилось во время установки."),{name:"AbortError"});
+        session.state="complete";
+        if(icon)icon.hidden=false;
+        setupOverlay.dataset.state="complete";
+        setupConsoleState.textContent="ГОТОВО";
+        setupFooterStatus.textContent="Установка выполнена в игровой системе ITERUM";
+        setupDismiss.hidden=false;
+        setupLaunch.hidden=false;
+        setupLaunch.focus();
+        document.querySelectorAll(".atlas-mail-install-link").forEach(link=>{
+          link.textContent="УСТАНОВЛЕНО ✓ ОТКРЫТЬ ПРОГРАММУ";
+        });
+        return result;
+      }catch(error){
+        if(installSession!==session || session.controller.signal.aborted)throw error;
+        session.state="error";
+        setupOverlay.dataset.state="error";
+        setupStage.textContent="Установка не завершена";
+        setupDetail.textContent=String(error?.message||"Ошибка подключения к серверу ITERUM.");
+        setupConsoleState.textContent="ОШИБКА";
+        appendInstallLog("[ERROR] "+String(error?.message||"Ошибка соединения.").slice(0,180));
+        setupFooterStatus.textContent="Программа не установлена. Проверь доступ и повтори.";
+        setupDismiss.hidden=false;
+        setupRetry.hidden=false;
+        setupRetry.focus();
+        throw error;
+      }
+    })();
+    return session.promise;
   }
+  setupDismiss?.addEventListener("click",()=>closeInstallDialog());
+  setupRetry?.addEventListener("click",()=>{
+    if(!installSession || installSession.state!=="error")return;
+    const {caseId,letterId}=installSession;
+    void installFromMail(caseId,letterId).catch(()=>{});
+  });
+  setupLaunch?.addEventListener("click",()=>{
+    if(!installSession || installSession.state!=="complete")return;
+    const sameCase=window.iterumSelectedCaseId?.()===installSession.caseId;
+    closeInstallDialog();
+    if(sameCase && icon&&!icon.hidden)icon.click();
+  });
+  setupOverlay?.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){
+      if(installSession?.state==="pending"){event.preventDefault();return;}
+      closeInstallDialog();
+      return;
+    }
+    if(event.key!=="Tab" || !installSession)return;
+    const actions=[setupRetry,setupLaunch,setupDismiss].filter(el=>el&&!el.hidden&&!el.disabled);
+    if(!actions.length){event.preventDefault();setupOverlay.focus();return;}
+    const current=actions.indexOf(document.activeElement);
+    const next=event.shiftKey?(current<=0?actions.length-1:current-1)
+      :(current<0||current===actions.length-1?0:current+1);
+    event.preventDefault();
+    actions[next].focus();
+  });
   async function sendAdminTestLetter(caseId,{manual=false}={}){
     if(!caseId || document.getElementById("admin-panel")?.hidden!==false){
       if(manual)throw Error("Войди под администраторским аккаунтом и выбери дело.");
@@ -115,8 +276,13 @@
   }
   document.addEventListener("iterum:case-selected",event=>{
     const caseId=event.detail?.caseId||null;
+    if(installSession && installSession.caseId!==caseId)
+      closeInstallDialog({force:true});
     void refresh(caseId);
     if(caseId)void sendAdminTestLetter(caseId);
+  });
+  window.addEventListener("pagehide",()=>{
+    if(installSession)closeInstallDialog({force:true});
   });
   icon?.addEventListener("click",()=>{void open();});
 

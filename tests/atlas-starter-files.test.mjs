@@ -147,3 +147,50 @@ test("starter documents live server-side; UI has one-click import and an admin-o
   assert.match(server,/WHERE NOT EXISTS \(SELECT 1 FROM atlas_files WHERE case_id=\? AND file_code=\?\)/);
   assert.match(server,/isAdmin\?"":"AND is_published=1 "/);
 });
+
+
+test("empty archive shows all four ATLAS examples to administrator without silently importing or publishing",async()=>{
+  const t=mock();
+  const url="/api/player/atlas/files?caseId="+A;
+  const adminResp=await handleAtlasPlayer(request(url),t.env,owner,true);
+  assert.equal(adminResp.status,200);
+  const adminData=await adminResp.json();
+  assert.equal(adminData.files.length,4);
+  assert.deepEqual(adminData.files.map(x=>x.file_code),["SYS-028","PR-017","REG-041","ARC-029"]);
+  assert.equal(adminData.canImport,true);
+  assert.equal(adminData.sampleCount,4);
+  assert.ok(adminData.files.every(x=>x.is_sample===true && x.is_published===0));
+  assert.equal(t.records.length,0,"GET must not write database records");
+  const playerResp=await handleAtlasPlayer(request(url),t.env,player,false);
+  const playerData=await playerResp.json();
+  assert.deepEqual(playerData,{files:[]});
+});
+
+test("saved records replace administrator examples; missing examples do not leak to players",async()=>{
+  const t=mock();
+  await t.importTo(A);
+  const url="/api/player/atlas/files?caseId="+A;
+  const initial=await (await handleAtlasPlayer(request(url),t.env,owner,true)).json();
+  assert.equal(initial.files.length,4);
+  assert.equal(initial.canImport,false);
+  assert.equal(initial.sampleCount,0);
+  assert.ok(initial.files.every(x=>!x.is_sample));
+  t.records.splice(1,1);
+  const partial=await (await handleAtlasPlayer(request(url),t.env,owner,true)).json();
+  assert.equal(partial.files.length,4);
+  assert.equal(partial.sampleCount,1);
+  assert.equal(partial.files.filter(x=>x.is_sample).length,1);
+  const playerData=await (await handleAtlasPlayer(request(url),t.env,player,false)).json();
+  assert.deepEqual(playerData,{files:[]},"a draft or a sample must never be shown to players");
+});
+
+test("inside the viewer sample previews and an import button are directly accessible to the administrator",()=>{
+  const frontend=read("public/atlas-program.js");
+  assert.match(frontend,/result\.canImport && result\.sampleCount>0/);
+  assert.match(frontend,/ДОБАВИТЬ 4 ФАЙЛА В ЭТО ДЕЛО/);
+  assert.match(frontend,/\/api\/admin\/atlas\/starter-files/);
+  assert.match(frontend,/ОБРАЗЕЦ — ЕЩЁ НЕ ДОБАВЛЕН В ДЕЛО/);
+  assert.match(frontend,/await open\(\)/);
+  assert.match(read("public/index.html"),/\/atlas-program\.js\?v=4/);
+  assert.match(read("public/atlas-program.css"),/atlas-import-banner/);
+});

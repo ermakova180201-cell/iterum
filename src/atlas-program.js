@@ -104,7 +104,19 @@ export async function handleAtlasPlayer(request,env,user,isAdmin=false){
       "WHERE case_id=? "+(isAdmin?"":"AND is_published=1 ")+
       "ORDER BY sort_order,created_at,id"
     ).bind(caseId).all();
-    return reply({files:rows.results||[]});
+    const files=rows.results||[];
+    if(!isAdmin)return reply({files});
+    // The author always sees the four prepared ATLAS examples, even before
+    // pressing Import. Samples are returned to this authenticated admin only;
+    // they are NOT saved, published, or accessible to ordinary players.
+    const existing=new Set(files.map(item=>item.file_code));
+    const samples=ATLAS_STARTER_FILES.filter(item=>!existing.has(item.fileCode))
+      .map(item=>({
+        file_code:item.fileCode,title:item.title,classification:item.classification,
+        summary:item.summary,content:item.content,is_published:0,is_sample:true
+      }));
+    return reply({files:[...files,...samples],canImport:samples.length>0,
+      sampleCount:samples.length});
   }
   return reply({error:"Не найдено."},404);
 }

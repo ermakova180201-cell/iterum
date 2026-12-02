@@ -1,0 +1,110 @@
+/* ITERUM: realistic installer animation, real server confirmation, and failure handling. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {dirname,join} from "node:path";
+import {fileURLToPath} from "node:url";
+import {runInNewContext} from "node:vm";
+
+const root=dirname(dirname(fileURLToPath(import.meta.url)));
+const read=path=>readFileSync(join(root,path),"utf8");
+function flow(){
+  const context={window:{}};
+  runInNewContext(read("public/atlas-install-flow.js"),context,{filename:"atlas-install-flow.js"});
+  return context.window.iterumAtlasInstallFlow;
+}
+
+test("installation progresses in distinct phases and completes only after server confirmation",async()=>{
+  const {run,stages}=flow();
+  const updates=[],durations=[];
+  const result=await run({
+    install:async()=>({installed:true}),
+    update:step=>updates.push({progress:step.progress,label:step.label,log:step.log}),
+    sleep:async ms=>{durations.push(ms);}
+  });
+  assert.equal(result.installed,true);
+  assert.ok(stages.length>=6);
+  assert.deepEqual(updates.map(x=>x.progress),[6,14,27,41,56,72,83,92,97,100]);
+  assert.ok(updates.every((x,i)=>i===0||x.progress>updates[i-1].progress));
+  assert.match(updates[0].log,/BOOT/);
+  assert.match(updates.at(-2).log,/CHECK/);
+  assert.match(updates.at(-1).label,/завершена/);
+  assert.ok(durations.every(x=>x>0));
+});
+
+test("failed server request stops the wizard before 100 percent",async()=>{
+  const {run}=flow(),updates=[];
+  await assert.rejects(run({
+    install:async()=>{throw new Error("Сервер отклонил доступ.");},
+    update:step=>updates.push(step.progress),
+    sleep:async()=>{}
+  }),/Сервер отклонил доступ/);
+  assert.ok(updates.length>0);
+  assert.ok(Math.max(...updates)<100);
+});
+
+test("missing affirmative server result never looks like a successful install",async()=>{
+  const {run}=flow(),updates=[];
+  await assert.rejects(run({
+    install:async()=>({installed:false}),
+    update:step=>updates.push(step.progress),
+    sleep:async()=>{}
+  }),/не подтвердил установку/);
+  assert.ok(!updates.includes(100));
+});
+
+test("installer waits for pending authorization before final 100 percent",async()=>{
+  const {run}=flow(),updates=[];
+  let authorize;
+  const authorization=new Promise(resolve=>{authorize=resolve;});
+  const running=run({
+    install:()=>authorization,
+    update:step=>updates.push(step.progress),
+    sleep:async()=>{}
+  });
+  for(let i=0;i<30;i++)await Promise.resolve();
+  assert.ok(updates.includes(83));
+  assert.equal(updates.at(-1),83);
+  authorize({installed:true});
+  await running;
+  assert.equal(updates.at(-1),100);
+});
+
+test("aborting an installation prevents a complete progress state",async()=>{
+  const {run}=flow(),updates=[];
+  const controller=new AbortController();
+  await assert.rejects(run({
+    install:async()=>({installed:true}),
+    update:step=>updates.push(step.progress),
+    sleep:async()=>{
+      if(updates.at(-1)===27)controller.abort();
+    },
+    signal:controller.signal
+  }),{name:"AbortError"});
+  assert.ok(!updates.includes(100));
+});
+
+test("UI displays actual percent, log, error/retry and launch controls",()=>{
+  const html=read("public/index.html");
+  assert.match(html,/id="atlas-install-overlay"/);
+  assert.match(html,/aria-modal="true"/);
+  assert.match(html,/id="atlas-install-progress" role="progressbar"/);
+  assert.match(html,/id="atlas-install-percent"/);
+  assert.match(html,/id="atlas-install-log"/);
+  assert.match(html,/id="atlas-install-retry"/);
+  assert.match(html,/id="atlas-install-launch"/);
+  assert.match(html,/atlas-install-flow\.js\?v=1/);
+  const css=read("public/atlas-program.css");
+  assert.match(css,/@keyframes atlas-install-stripes/);
+  assert.match(css,/@keyframes atlas-install-sweep/);
+  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+  assert.match(css,/#atlas-install-overlay\[hidden\]/);
+  const client=read("public/atlas-program.js");
+  assert.match(client,/window\.iterumAtlasInstallFlow\.run/);
+  assert.match(client,/status\?caseId=/);
+  assert.match(client,/if\(!status\.installed\)throw/);
+  assert.match(client,/setupOverlay\.dataset\.state="error"/);
+  assert.match(client,/setupOverlay\.dataset\.state="complete"/);
+  assert.match(client,/closeInstallDialog\(\{force:true\}\)/);
+  assert.doesNotMatch(client,/https?:\/\/|\.exe|\.gguf/);
+});

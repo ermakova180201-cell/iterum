@@ -67,7 +67,11 @@
       text("h3",file.title),
       text("p",file.classification,"atlas-reader-classification")
     );
-    if(isDraft)reader.append(text("p","ЧЕРНОВИК — ПРЕДПРОСМОТР АДМИНИСТРАТОРА","atlas-reader-preview"));
+    if(file.is_sample){
+      reader.append(text("p","ОБРАЗЕЦ — ЕЩЁ НЕ ДОБАВЛЕН В ДЕЛО","atlas-reader-preview"));
+    }else if(isDraft){
+      reader.append(text("p","ЧЕРНОВИК — ПРЕДПРОСМОТР АДМИНИСТРАТОРА","atlas-reader-preview"));
+    }
     if(file.summary)reader.append(text("p",file.summary,"atlas-reader-summary"));
     const paper=text("div",file.content||"Содержимое этой записи отсутствует.","atlas-reader-paper");
     reader.append(paper,text("p","Копия архивного документа. Сопоставьте сведения с другими источниками.","atlas-reader-caution"));
@@ -92,6 +96,40 @@
       const result=await api("/api/player/atlas/files?caseId="+encodeURIComponent(caseId));
       if(caseId!==activeCase||window.iterumSelectedCaseId?.()!==caseId)return;
       list.replaceChildren();
+      if(result.canImport && result.sampleCount>0){
+        const notice=document.createElement("section");
+        notice.className="atlas-import-banner";
+        notice.append(text("strong","ЧЕТЫРЕ ФАЙЛА ATLAS ГОТОВЫ К ДОБАВЛЕНИЮ"),
+          text("p","Ниже — образцы только для администратора. Их ещё нет в базе выбранного дела. Добавь их одним нажатием, чтобы сохранить как черновики."));
+        const importBtn=button("ДОБАВИТЬ 4 ФАЙЛА В ЭТО ДЕЛО",async()=>{
+          if(importBtn.disabled)return;
+          if(!window.confirm("Добавить четыре документа ATLAS в открытое дело как неопубликованные черновики?"))return;
+          importBtn.disabled=true;
+          importBtn.textContent="ДОБАВЛЯЕМ ДОКУМЕНТЫ…";
+          try{
+            const info=await api("/api/admin/atlas/starter-files",
+              jsonOptions("POST",{caseId}));
+            if(window.iterumSelectedCaseId?.()!==caseId)return;
+            await open();
+            if(reader && info.added>0){
+              const confirm=text("p","Сохранено в деле: "+info.added+
+                " файл(а). Они видны только администратору, пока не опубликованы.",
+                "atlas-import-success");
+              reader.prepend(confirm);
+            }
+          }catch(error){
+            if(window.iterumSelectedCaseId?.()===caseId){
+              importBtn.disabled=false;
+              importBtn.textContent="ПОПРОБОВАТЬ ЕЩЁ РАЗ";
+              notice.append(text("p",error.message||"Не удалось сохранить записи.",
+                "atlas-program-error"));
+            }
+          }
+        });
+        importBtn.className="atlas-import-button";
+        notice.append(importBtn);
+        list.append(notice);
+      }
       if(!result.files?.length){
         list.append(text("p","В полученной копии пока нет доступных записей.","atlas-program-empty"));
         reader.replaceChildren(text("p","Записи станут доступны после их публикации в деле. Пока архив остаётся неполным.","atlas-program-placeholder"));
@@ -99,7 +137,8 @@
       }
       result.files.forEach((f,i)=>{
         const isDraft=f.is_published!==1&&f.is_published!==true;
-        const el=button((isDraft?"[ЧЕРНОВИК]  ":"")+f.file_code+"  /  "+f.title,()=>{
+        const label=f.is_sample?"[ОБРАЗЕЦ]  ":(isDraft?"[ЧЕРНОВИК]  ":"");
+        const el=button(label+f.file_code+"  /  "+f.title,()=>{
           list.querySelectorAll("button").forEach(b=>b.classList.remove("is-selected"));
           el.classList.add("is-selected");showFile(f);
         });

@@ -120,3 +120,15 @@ test("site shows marked admin preview email in mail UI without publishing it",()
   assert.match(worker,/handleAtlasPlayer\(request,env,user,Boolean\(user&&user\.email\.toLowerCase\(\)===ADMIN_EMAIL\)\)/);
   assert.doesNotMatch(client,/https?:\/\/|\.exe|\.gguf/);
 });
+
+
+test("administrator can manually retry test letter delivery without changing story trigger",()=>{
+  const html=read("public/index.html");
+  assert.match(html,/id="atlas-admin-send-test"/);
+  const js=read("public/atlas-program.js");
+  assert.match(js,/sendAdminTestLetter\(caseId,\{manual:true\}\)/);
+  assert.match(js,/if\(!manual&&adminPreviewSentFor\.has\(caseId\)\)return null/);
+  assert.match(js,/iterum:admin-atlas-test-letter/);
+  assert.match(js,/Ошибка отправки:/);
+  assert.doesNotMatch(js,/window\.location\.href\s*=\s*['"]https?:/);
+});

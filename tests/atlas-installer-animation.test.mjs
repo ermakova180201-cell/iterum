@@ -114,3 +114,117 @@ test("installer and archive frontend JavaScript parse without errors",()=>{
   assert.doesNotThrow(()=>new Script(read("public/atlas-install-flow.js")));
   assert.doesNotThrow(()=>new Script(read("public/atlas-program.js")));
 });
+
+
+test("install click closes the mail before opening an already installed ATLAS program",async()=>{
+  const sequence=[];
+  const CASE="a".repeat(32),LETTER="b".repeat(32);
+  const closeButton={click(){sequence.push("mail-close");mail.hidden=true;}};
+  const mail={hidden:false,querySelector:selector=>{
+    assert.equal(selector,'[data-close-window="mail-window"]');
+    return closeButton;
+  }};
+  const icon={
+    hidden:false,
+    addEventListener(){},
+    click(){sequence.push("open-atlas");assert.equal(mail.hidden,true);}
+  };
+  const wizard={hidden:true,addEventListener(){}};
+  const document={
+    getElementById:id=>({
+      "mail-window":mail,"atlas-program-icon":icon,"atlas-install-overlay":wizard
+    })[id]||null,
+    addEventListener(){},
+    querySelectorAll:()=>[],
+    querySelector:()=>null
+  };
+  const window={
+    iterumSelectedCaseId:()=>CASE,
+    iterumAtlasInstallFlow:{run:async()=>({installed:true})},
+    addEventListener(){}
+  };
+  runInNewContext(read("public/atlas-program.js"),{document,window,console},{filename:"atlas-program.js"});
+  const result=await window.iterumAtlasProgram.installFromMail(CASE,LETTER);
+  assert.equal(result.installed,true);
+  assert.equal(result.alreadyInstalled,true);
+  assert.deepEqual(sequence,["mail-close","open-atlas"]);
+});
+
+test("installing via letter delegates mail closure to workstation window manager",()=>{
+  const code=read("public/atlas-program.js");
+  assert.match(code,/function closeMailBeforeInstalling\(\)/);
+  assert.match(code,/const close=mail\.querySelector\('\[data-close-window="mail-window"\]'\)/);
+  assert.match(code,/if\(close\)close\.click\(\)/);
+  assert.match(code,/closeMailBeforeInstalling\(\);\s*if\(installSession\?\.state==="pending"\)/);
+  assert.match(code,/if\(target\?\.isConnected && !target\.closest\?\.\("\[hidden\]"\)/);
+  const html=read("public/index.html");
+  assert.match(html,/data-close-window="mail-window"/);
+  assert.match(html,/if \(closer\) \{/);
+  assert.match(html,/if \(runningApps\) runningApps\.replaceChildren\(\)/);
+});
+
+
+test("first installation closes mail before setup begins and keeps it closed through launch",async()=>{
+  const sequence=[],CASE="a".repeat(32),LETTER="b".repeat(32);
+  const el=()=>({
+    hidden:true,dataset:{},style:{},children:[],textContent:"",isConnected:true,
+    addEventListener(name,handler){this.listeners??={};this.listeners[name]=handler;},
+    replaceChildren(...children){this.children=[...children];},
+    append(node){this.children.push(node);},
+    focus(){},
+    setAttribute(){},
+    closest(){return null;}
+  });
+  const mail=el();mail.hidden=false;
+  const close=el();
+  close.click=()=>{sequence.push("close-mail");mail.hidden=true;};
+  mail.querySelector=()=>close;
+  const icon=el();
+  icon.click=()=>{assert.equal(mail.hidden,true);sequence.push("open-program");};
+  const items={};
+  for(const name of ["atlas-install-overlay","atlas-install-stage","atlas-install-percent",
+    "atlas-install-progress","atlas-install-progress-fill","atlas-install-detail",
+    "atlas-install-console-state","atlas-install-log","atlas-install-footer-status",
+    "atlas-install-dismiss","atlas-install-retry","atlas-install-launch"]){
+    items[name]=el();
+  }
+  items["atlas-install-overlay"].hidden=true;
+  const document={
+    activeElement:el(),
+    getElementById:name=>name==="mail-window"?mail:
+      name==="atlas-program-icon"?icon:items[name]||null,
+    querySelectorAll:()=>[],
+    querySelector:()=>null,
+    createElement:()=>el(),
+    addEventListener(){}
+  };
+  const window={
+    iterumSelectedCaseId:()=>CASE,
+    iterumAtlasInstallFlow:{run:async({install,update})=>{
+      sequence.push("wizard-start");
+      assert.equal(mail.hidden,true);
+      update({progress:14,label:"Проверка",detail:"Тест",log:"[TEST] Проверка"});
+      const result=await install();
+      update({progress:100,label:"Готово",detail:"Тест",log:"[OK] Готово"});
+      return result;
+    }},
+    addEventListener(){}
+  };
+  async function fetch(url){
+    sequence.push(url.includes("/install")?"authorize-install":"verify-access");
+    assert.equal(mail.hidden,true);
+    return{ok:true,json:async()=>({installed:true})};
+  }
+  runInNewContext(read("public/atlas-program.js"),{window,document,fetch,AbortController,console},
+    {filename:"atlas-program.js"});
+  const result=await window.iterumAtlasProgram.installFromMail(CASE,LETTER);
+  assert.equal(result.installed,true);
+  assert.equal(icon.hidden,false);
+  assert.equal(items["atlas-install-overlay"].hidden,false);
+  assert.equal(items["atlas-install-launch"].hidden,false);
+  assert.deepEqual(sequence,["close-mail","wizard-start","authorize-install","verify-access"]);
+  items["atlas-install-launch"].listeners.click();
+  assert.equal(items["atlas-install-overlay"].hidden,true);
+  assert.equal(mail.hidden,true);
+  assert.equal(sequence.at(-1),"open-program");
+});

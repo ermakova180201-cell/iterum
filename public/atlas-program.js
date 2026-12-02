@@ -61,14 +61,27 @@
   function showFile(file){
     if(!reader)return;
     reader.replaceChildren();
+    const isDraft=file.is_published!==1&&file.is_published!==true;
     reader.append(
       text("span",file.file_code,"atlas-reader-code"),
       text("h3",file.title),
       text("p",file.classification,"atlas-reader-classification")
     );
+    if(isDraft)reader.append(text("p","ЧЕРНОВИК — ПРЕДПРОСМОТР АДМИНИСТРАТОРА","atlas-reader-preview"));
     if(file.summary)reader.append(text("p",file.summary,"atlas-reader-summary"));
     const paper=text("div",file.content||"Содержимое этой записи отсутствует.","atlas-reader-paper");
     reader.append(paper,text("p","Копия архивного документа. Сопоставьте сведения с другими источниками.","atlas-reader-caution"));
+    if(!isDraft && window.iterumSelectedCaseId?.()){
+      // The ghost can discuss this source only after the actual player opens
+      // its published text, never from an admin-only draft preview.
+      document.dispatchEvent(new CustomEvent("iterum:assistant-evidence-opened",{
+        detail:{
+          caseId:window.iterumSelectedCaseId(),kind:"document",
+          id:"atlas:"+file.file_code,title:file.title,
+          text:file.content||"",meta:"Копия служебного архива ATLAS; "+file.classification
+        }
+      }));
+    }
   }
   async function open(){
     const caseId=window.iterumSelectedCaseId?.();
@@ -85,7 +98,8 @@
         return;
       }
       result.files.forEach((f,i)=>{
-        const el=button(f.file_code+"  /  "+f.title,()=>{
+        const isDraft=f.is_published!==1&&f.is_published!==true;
+        const el=button((isDraft?"[ЧЕРНОВИК]  ":"")+f.file_code+"  /  "+f.title,()=>{
           list.querySelectorAll("button").forEach(b=>b.classList.remove("is-selected"));
           el.classList.add("is-selected");showFile(f);
         });
@@ -364,6 +378,25 @@
       adminFiles.append(row);
     }
   }
+  document.getElementById("atlas-admin-starters")?.addEventListener("click",async event=>{
+    const control=event.currentTarget;
+    if(!control||control.disabled)return;
+    control.disabled=true;
+    try{
+      if(!adminLoaded)await loadAdminCases();
+      const caseId=adminCase?.value||"";
+      if(!caseId)throw Error("Сначала выбери дело, в котором происходит расследование Ильи.");
+      const caseTitle=adminCase.selectedOptions?.[0]?.textContent||"выбранное дело";
+      if(!window.confirm("Добавить четыре архивных файла ATLAS в дело «"+caseTitle+"»? Они сохранятся как черновики и будут видны в установленной программе только администратору."))return;
+      const result=await api("/api/admin/atlas/starter-files",jsonOptions("POST",{caseId}));
+      if(caseId!==adminCase.value)return;
+      await loadAdminFiles();
+      message("Файлы ATLAS готовы: добавлено "+result.added+
+        ", уже существовало "+result.existing+
+        ". Они видны в предпросмотре программы администратора. Для игроков понадобится отдельная публикация.");
+    }catch(error){message("Не удалось добавить файлы: "+(error.message||"Неизвестная ошибка."));}
+    finally{control.disabled=false;}
+  });
   document.getElementById("atlas-admin-refresh")?.addEventListener("click",async()=>{
     try{if(!adminLoaded)await loadAdminCases();await loadAdminFiles();message("Архив ATLAS загружен.");}
     catch(error){message(error.message);}

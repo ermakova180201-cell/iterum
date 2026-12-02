@@ -127,3 +127,7 @@
   .atlas-install-dialog,.atlas-install-app-glow,.atlas-install-progress-fill::before,.atlas-install-progress-shine{animation:none!important}
   .atlas-install-progress-fill{transition:none!important}
 }
+
+/* Unpublished records can be inspected only by the author in the installed viewer. */
+.atlas-reader-preview{display:inline-block;width:fit-content;padding:6px 11px;margin:12px 0 0;border:1px solid rgba(221,177,106,.55);border-radius:4px;background:rgba(122,82,30,.19);color:#e5c28b;font:600 10px/1.5 "IBM Plex Mono",monospace;letter-spacing:.07em}
+.atlas-program-file:has(small) {word-break:normal}

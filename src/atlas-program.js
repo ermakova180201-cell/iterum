@@ -2,6 +2,7 @@
  * Private archive content lives in D1, never in public site assets.
  * A published, delivered, READ anonymous email is the sole installation key.
  */
+import {ATLAS_STARTER_FILES,validateAtlasStarterFiles} from "./atlas-starter-files.js";
 export const ATLAS_INSTALL_LETTER="Доступ к архиву ATLAS";
 export const ATLAS_ADMIN_PREVIEW_SENDER="atlas-preview@iterum.invalid";
 const ATLAS_ADMIN_PREVIEW_CONTENT=[
@@ -96,9 +97,12 @@ export async function handleAtlasPlayer(request,env,user,isAdmin=false){
   }
   if(request.method==="GET"&&url.pathname==="/api/player/atlas/files"){
     if(!canOpen)return reply({error:"Программа ещё не установлена или доступ отозван."},403);
+    // Administrators may preview unpublished archive records after installing
+    // the in-game program. Ordinary players never receive a draft.
     const rows=await env.DB.prepare(
-      "SELECT file_code,title,classification,summary,content FROM atlas_files "+
-      "WHERE case_id=? AND is_published=1 ORDER BY sort_order,created_at,id"
+      "SELECT file_code,title,classification,summary,content,is_published FROM atlas_files "+
+      "WHERE case_id=? "+(isAdmin?"":"AND is_published=1 ")+
+      "ORDER BY sort_order,created_at,id"
     ).bind(caseId).all();
     return reply({files:rows.results||[]});
   }
@@ -146,6 +150,29 @@ export async function handleAtlasAdmin(request,env,user,adminEmail,randomToken){
       "AND title=? AND sender_address=? AND is_published=0 LIMIT 1"
     ).bind(caseId,ATLAS_INSTALL_LETTER,ATLAS_ADMIN_PREVIEW_SENDER).first();
     return reply({ok:true,id:actual?.id||id,created:true});
+  }
+  if(request.method==="POST"&&url.pathname==="/api/admin/atlas/starter-files"){
+    let data;
+    try{data=await request.json();}catch{return reply({error:"Некорректный запрос."},400);}
+    const caseId=String(data?.caseId||"");
+    if(!idPattern.test(caseId))return reply({error:"Неверное дело."},400);
+    const existsCase=await env.DB.prepare("SELECT id FROM cases WHERE id=? AND status IN ('active','draft')")
+      .bind(caseId).first();
+    if(!existsCase)return reply({error:"Выбранное дело не найдено."},404);
+    validateAtlasStarterFiles();
+    let added=0;
+    for(const file of ATLAS_STARTER_FILES){
+      const id=randomToken(16);
+      const result=await env.DB.prepare(
+        "INSERT INTO atlas_files(id,case_id,file_code,title,classification,summary,content,sort_order,is_published) "+
+        "SELECT ?,?,?,?,?,?,?,?,0 "+
+        "WHERE NOT EXISTS (SELECT 1 FROM atlas_files WHERE case_id=? AND file_code=?)"
+      ).bind(id,caseId,file.fileCode,file.title,file.classification,file.summary,
+        file.content,file.sortOrder,caseId,file.fileCode).run();
+      added+=Number(result.meta?.changes||0);
+    }
+    return reply({ok:true,added,existing:ATLAS_STARTER_FILES.length-added,
+      codes:ATLAS_STARTER_FILES.map(file=>file.fileCode)});
   }
   if(request.method==="GET"&&url.pathname==="/api/admin/atlas/files"){
     const caseId=url.searchParams.get("caseId");

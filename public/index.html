@@ -31,7 +31,7 @@
 <link rel="stylesheet" href="/dossier-reference.css?v=1">
 <link rel="stylesheet" href="/dossier-lightbox.css?v=2">
   <link rel="stylesheet" href="/desktop-maximized.css?v=1">
-  <link rel="stylesheet" href="/atlas-program.css?v=1">
+  <link rel="stylesheet" href="/atlas-program.css?v=2">
 
   <script defer src="/dossiers.js?v=dossier-files-2"></script>
 </head>
@@ -163,6 +163,27 @@
   <form class="assistant-chat-compose" id="assistant-chat-compose"><input id="assistant-chat-input" type="text" maxlength="180" autocomplete="off" placeholder="Спроси меня о системе…" aria-label="Сообщение помощнику"><button type="submit" aria-label="Отправить сообщение">➤</button></form>
 </div>
 <div class="desktop-notice-toast" id="desktop-notice-toast" role="status" aria-live="polite" hidden></div>
+<div class="atlas-install-overlay" id="atlas-install-overlay" role="dialog" aria-modal="true" aria-labelledby="atlas-install-title" aria-describedby="atlas-install-description" tabindex="-1" hidden>
+  <div class="atlas-install-dialog">
+    <div class="atlas-install-titlebar"><span class="atlas-install-led" aria-hidden="true"></span><strong>ITERUM / МАСТЕР УСТАНОВКИ</strong><span class="atlas-install-window-mark" aria-hidden="true">▣</span></div>
+    <div class="atlas-install-hero">
+      <div class="atlas-install-app-art" aria-hidden="true"><div class="atlas-install-app-glyph">▧</div><div class="atlas-install-app-glow"></div></div>
+      <div class="atlas-install-hero-text"><span class="atlas-install-eyebrow">АТЛАС / ЛОКАЛЬНЫЙ ПАКЕТ</span><h2 id="atlas-install-title">СЛИТЫЕ ФАЙЛЫ</h2><p id="atlas-install-description">Установка служебного просмотрщика на рабочую станцию ITERUM.</p></div>
+      <span class="atlas-install-edition">ARCHIVE VIEWER <b>1.0</b></span>
+    </div>
+    <div class="atlas-install-content">
+      <div class="atlas-install-step-meta"><span id="atlas-install-stage">Подготовка установки</span><strong id="atlas-install-percent" aria-hidden="true">0%</strong></div>
+      <div class="atlas-install-track" id="atlas-install-progress" role="progressbar" aria-label="Ход установки Слитых файлов" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="atlas-install-progress-fill" id="atlas-install-progress-fill"><span class="atlas-install-progress-shine"></span></div></div>
+      <p class="atlas-install-stage-detail" id="atlas-install-detail" aria-live="polite">Проверяем среду и разрешения доступа…</p>
+      <div class="atlas-install-console">
+        <div class="atlas-install-console-head"><span class="atlas-install-console-dot"></span><span>INSTALL.LOG</span><span class="atlas-install-console-state" id="atlas-install-console-state">СЕАНС АКТИВЕН</span></div>
+        <div id="atlas-install-log" class="atlas-install-console-entries" aria-label="Журнал установки"><div>[INIT] Запуск мастера установки…</div></div>
+      </div>
+      <div class="atlas-install-target"><span>КАТАЛОГ НАЗНАЧЕНИЯ</span><code>ITERUM:&#92;WORKSTATION&#92;APPS&#92;ATLAS</code></div>
+    </div>
+    <div class="atlas-install-footer"><span id="atlas-install-footer-status">Не закрывайте вкладку во время установки</span><div class="atlas-install-footer-actions"><button type="button" class="atlas-install-secondary" id="atlas-install-dismiss" hidden>ЗАКРЫТЬ</button><button type="button" id="atlas-install-retry" hidden>ПОВТОРИТЬ</button><button type="button" id="atlas-install-launch" hidden>ОТКРЫТЬ ПРОГРАММУ</button></div></div>
+  </div>
+</div>
             <div class="desktop-wallpaper-mark" aria-hidden="true">ITERUM</div><div class="iterum-workstation-footnote" aria-hidden="true">СЛЕДСТВЕННЫЙ АРХИВ / NODE 04</div>
         <section id="atlas-window" class="player-tool-section desktop-window iterum-unified-window atlas-program-window" aria-labelledby="atlas-heading" hidden>
           <div class="player-tool-heading window-drag-handle"><div class="atlas-window-heading"><span class="section-kicker">АТЛАС / ЛОКАЛЬНАЯ КОПИЯ АРХИВА</span><h2 id="atlas-heading">СЛИТЫЕ ФАЙЛЫ</h2><p>Фрагменты внутреннего архива. Подключение к действующей сети отсутствует.</p></div><button type="button" class="window-close" data-close-window="atlas-window" aria-label="Закрыть окно">×</button></div>
@@ -837,7 +858,8 @@
   <script src="/ghost-evidence-dialogue.js?v=5"></script>
   <script src="/ghost-contradictions.js?v=1"></script>
   <script src="/ghost-investigator.js?v=1"></script>
-  <script src="/atlas-program.js?v=1"></script>
+  <script src="/atlas-install-flow.js?v=1"></script>
+  <script src="/atlas-program.js?v=2"></script>
   <script src="/ghost-personality.js?v=2"></script>
   <script src="/ghost-intelligence.js?v=6"></script>
   <script>
@@ -1174,6 +1196,7 @@
     function showCaseList(preserveLastCase = false) {
       document.body.classList.remove('is-workstation');
       currentCaseId = null;
+      document.dispatchEvent(new CustomEvent("iterum:case-selected",{detail:{caseId:null}}));
       if (!preserveLastCase) {
         try { localStorage.removeItem("iterum:last-case:" + memberEmail.textContent); } catch {}
       }

@@ -41,3 +41,89 @@
 .atlas-admin-file button{margin:0 6px 6px 0}
 #atlas-admin-message{min-height:1.5em;color:#c5e0f6}
 @media(max-width:650px){.atlas-program-main{grid-template-columns:1fr;grid-template-rows:minmax(125px,35%) minmax(0,1fr);height:calc(100% - 180px)}.atlas-program-sidebar{border-right:0;border-bottom:1px solid #34516d}.atlas-program-reader{padding:14px}.atlas-reader-paper{padding:15px}.atlas-admin-form{grid-template-columns:1fr}.atlas-admin-form textarea{grid-column:1}}
+
+
+/* ATLAS SETUP: intentionally reminiscent of a software installer, but wholly
+   inside ITERUM. It never writes to the player's computer. */
+#atlas-install-overlay[hidden],
+#atlas-install-overlay [hidden]{display:none!important}
+.atlas-install-overlay{
+  position:fixed;inset:0;z-index:2147480000;
+  display:flex;align-items:center;justify-content:center;
+  padding:clamp(12px,4vw,36px);
+  background:radial-gradient(ellipse at 50% 34%,rgba(28,78,112,.35),transparent 65%),rgba(3,10,19,.83);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  font-family:"Manrope",sans-serif;color:#dcebf7;
+}
+.atlas-install-dialog{
+  --atlas-line:rgba(127,175,212,.23);
+  position:relative;isolation:isolate;width:min(610px,100%);max-height:min(92vh,760px);
+  overflow:auto;border:1px solid rgba(126,185,225,.55);border-radius:11px;
+  background:linear-gradient(150deg,#1d3d5a 0%,#10273e 52%,#091727 100%);
+  box-shadow:0 25px 100px rgba(0,0,0,.72),0 0 0 1px rgba(2,12,24,.8),inset 0 1px rgba(197,230,252,.11);
+  animation:atlas-install-appear .3s ease-out both;
+}
+.atlas-install-dialog::before{content:"";position:absolute;inset:38px 0 0;z-index:-1;pointer-events:none;opacity:.3;background:repeating-linear-gradient(90deg,transparent 0,transparent 40px,rgba(132,186,221,.05) 41px)}
+.atlas-install-titlebar{display:flex;align-items:center;gap:11px;height:40px;padding:0 17px;border-bottom:1px solid #3c617f;background:linear-gradient(180deg,#325875,#1d3b56);font:600 10px/1.5 "IBM Plex Mono",monospace;letter-spacing:.085em;color:#d8eaf8}
+.atlas-install-led{width:7px;height:7px;border-radius:50%;background:#83e5c4;box-shadow:0 0 8px #45c8bd}
+.atlas-install-window-mark{margin-left:auto;font-size:16px;opacity:.55}
+.atlas-install-hero{position:relative;display:flex;align-items:center;gap:18px;padding:25px 27px 22px;background:linear-gradient(118deg,rgba(50,103,143,.2),transparent 72%);border-bottom:1px solid var(--atlas-line)}
+.atlas-install-app-art{position:relative;flex:0 0 76px;height:76px;display:grid;place-items:center}
+.atlas-install-app-glyph{display:grid;place-items:center;width:69px;height:69px;border-radius:16px;border:1px solid #7cc5ed;background:linear-gradient(150deg,#4c85aa,#133b5e 65%);box-shadow:0 8px 26px #050f20b9,inset 0 1px 2px #c4eeff58;color:#e3f7ff;font:400 44px/1 "IBM Plex Mono",monospace;text-shadow:0 0 12px #9acff8}
+.atlas-install-app-glow{position:absolute;inset:-9px;border:1px solid rgba(99,184,239,.18);border-radius:22px;animation:atlas-install-pulse 2.8s ease-in-out infinite;pointer-events:none}
+.atlas-install-eyebrow{display:block;color:#86bfe8;font:600 10px/1.5 "IBM Plex Mono",monospace;letter-spacing:.15em}
+.atlas-install-hero-text{min-width:0}
+.atlas-install-hero-text h2{color:#f2faff;font-size:clamp(20px,4.5vw,27px);line-height:1.28;margin:5px 0 8px;font-weight:700;letter-spacing:.05em}
+.atlas-install-hero-text p{color:#b6ccdf;font:400 12px/1.6 "Manrope",sans-serif;margin:0}
+.atlas-install-edition{position:absolute;right:22px;top:17px;color:#a8c3d6;font:400 9px/1.4 "IBM Plex Mono",monospace;opacity:.7}
+.atlas-install-edition b{color:#d8ebfb}
+.atlas-install-content{padding:24px 29px 20px}
+.atlas-install-step-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#atlas-install-stage{font-size:14px;font-weight:650;color:#edf8ff}
+#atlas-install-percent{font:600 20px/1 "IBM Plex Mono",monospace;color:#a6e3ff;font-variant-numeric:tabular-nums}
+.atlas-install-track{height:16px;overflow:hidden;border:1px solid #49718c;border-radius:4px;padding:2px;background:#071524;box-shadow:inset 0 1px 4px #000b}
+.atlas-install-progress-fill{position:relative;width:0;height:100%;border-radius:2px;background:linear-gradient(90deg,#2c80b7,#63bbeb,#a3e8ff);box-shadow:0 0 14px #64bde485;transition:width .35s cubic-bezier(.15,.55,.3,1)}
+.atlas-install-progress-fill::before{content:"";position:absolute;inset:0;opacity:.26;background:repeating-linear-gradient(115deg,transparent 0,transparent 11px,#f6ffff 11px,#f6ffff 15px,transparent 15px,transparent 24px);background-size:50px 100%;animation:atlas-install-stripes 1.15s linear infinite}
+.atlas-install-progress-shine{position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffff42,transparent);transform:translateX(-100%);animation:atlas-install-sweep 2.2s ease-in-out infinite}
+.atlas-install-stage-detail{margin:12px 0 18px;font:400 12px/1.6 "Manrope",sans-serif;color:#a8c4dc;min-height:1.4em}
+.atlas-install-console{border:1px solid #34516a;border-radius:6px;overflow:hidden;background:rgba(5,18,30,.76);box-shadow:inset 0 1px 10px #0006}
+.atlas-install-console-head{display:flex;align-items:center;gap:8px;padding:9px 13px;background:#19344b;border-bottom:1px solid #34516a;color:#bbd7e9;font:600 10px/1.3 "IBM Plex Mono",monospace;letter-spacing:.07em}
+.atlas-install-console-dot{width:6px;height:6px;border-radius:50%;background:#7cd3ca}
+.atlas-install-console-state{margin-left:auto;color:#8fb1c9;font-size:9px}
+.atlas-install-console-entries{height:112px;overflow:auto;padding:11px 15px;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;font:400 11px/1.45 "IBM Plex Mono",monospace;color:#9bbbd0;overflow-wrap:anywhere}
+.atlas-install-console-entries>div:last-child{color:#d7efff}
+.atlas-install-target{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:7px;margin-top:15px;color:#96aec0;font:500 10px/1.4 "IBM Plex Mono",monospace;letter-spacing:.055em}
+.atlas-install-target code{font:400 10px/1.5 "IBM Plex Mono",monospace;color:#a2d0ee;overflow-wrap:anywhere}
+.atlas-install-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:70px;padding:15px 26px;border-top:1px solid var(--atlas-line);background:#102b42}
+.atlas-install-footer>span{font-size:11px;line-height:1.5;color:#93b3cc}
+.atlas-install-footer-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-left:auto}
+.atlas-install-footer button{font:650 11px/1.4 "IBM Plex Mono",monospace;letter-spacing:.05em;min-height:36px;border-radius:5px;padding:10px 16px;cursor:pointer;border:1px solid #7cb7df;background:#246189;color:#f1fbff;white-space:nowrap;transition:background .15s,transform .15s}
+.atlas-install-footer button:hover{background:#397ca6}
+.atlas-install-footer button:focus-visible{outline:2px solid #c5eeff;outline-offset:3px}
+.atlas-install-footer .atlas-install-secondary{background:transparent;border-color:#446c87;color:#bfd6e9}
+.atlas-install-overlay[data-state="complete"] .atlas-install-led{background:#9df2c9;box-shadow:0 0 11px #48d8a2}
+.atlas-install-overlay[data-state="error"] #atlas-install-stage,
+.atlas-install-overlay[data-state="error"] .atlas-install-stage-detail{color:#ffb6b0}
+.atlas-install-overlay[data-state="error"] .atlas-install-console-dot{background:#e8a9ab}
+.atlas-install-overlay[data-state="complete"] .atlas-install-console-state{color:#a7e7c7}
+.atlas-install-overlay[data-state="error"] .atlas-install-console-state{color:#ffb6b0}
+@keyframes atlas-install-appear{from{opacity:0;transform:translateY(12px) scale(.986)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes atlas-install-stripes{from{background-position:0 0}to{background-position:50px 0}}
+@keyframes atlas-install-sweep{0%{transform:translateX(-100%)}65%,100%{transform:translateX(115%)}}
+@keyframes atlas-install-pulse{0%,100%{opacity:.35}50%{opacity:.85}}
+@media(max-width:600px){
+  .atlas-install-overlay{padding:12px;align-items:center}
+  .atlas-install-hero{padding:22px 18px 17px;gap:13px}
+  .atlas-install-app-art{flex-basis:57px;height:59px}
+  .atlas-install-app-glyph{height:56px;width:56px;font-size:35px;border-radius:12px}
+  .atlas-install-edition{display:none}
+  .atlas-install-content{padding:19px 17px}
+  .atlas-install-console-entries{height:96px}
+  .atlas-install-footer{padding:13px 17px;flex-direction:column;align-items:stretch}
+  .atlas-install-footer-actions{width:100%;justify-content:flex-end}
+  .atlas-install-footer button{white-space:normal}
+}
+@media(prefers-reduced-motion:reduce){
+  .atlas-install-dialog,.atlas-install-app-glow,.atlas-install-progress-fill::before,.atlas-install-progress-shine{animation:none!important}
+  .atlas-install-progress-fill{transition:none!important}
+}

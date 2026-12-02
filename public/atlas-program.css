@@ -131,3 +131,13 @@
 /* Unpublished records can be inspected only by the author in the installed viewer. */
 .atlas-reader-preview{display:inline-block;width:fit-content;padding:6px 11px;margin:12px 0 0;border:1px solid rgba(221,177,106,.55);border-radius:4px;background:rgba(122,82,30,.19);color:#e5c28b;font:600 10px/1.5 "IBM Plex Mono",monospace;letter-spacing:.07em}
 .atlas-program-file:has(small) {word-break:normal}
+
+/* Author-facing, case-local import controls inside the leaked-files viewer. */
+.atlas-import-banner{padding:14px 12px 15px;border:1px solid rgba(126,185,225,.46);border-radius:8px;background:linear-gradient(140deg,rgba(49,109,153,.22),rgba(8,28,44,.68));margin-bottom:13px}
+.atlas-import-banner strong{display:block;color:#e5f4ff;font:650 11px/1.5 "IBM Plex Mono",monospace;letter-spacing:.065em}
+.atlas-import-banner p{color:#bdd1e3;font-size:11px;line-height:1.55;margin:9px 0}
+.atlas-import-button{display:block;width:100%;padding:11px 9px;border-radius:5px;border:1px solid #78c1e9;color:#effaff;background:#255b7c;font:650 11px/1.5 "IBM Plex Mono",monospace;cursor:pointer;text-align:center;transition:background .15s}
+.atlas-import-button:hover:not(:disabled),.atlas-import-button:focus-visible{background:#397caa}
+.atlas-import-button:disabled{opacity:.55;cursor:progress}
+.atlas-import-banner .atlas-program-error{color:#ffb6b0;margin-bottom:0}
+.atlas-import-success{background:#163749;border-left:3px solid #76b8ce;padding:9px 11px;color:#c7e9f4!important;font-size:12px}
